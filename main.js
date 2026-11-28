@@ -52,6 +52,7 @@ import { renderFriendsSidebar, renderProfileFriends, renderPublicProfile, setFol
 import { triggerLocalFilePicker, processLocalFile } from './services/offline.js';
 import { initializeHelpPage } from './pages/help.js';
 import { initializeAniList } from './services/anilist.js';
+import { initSubtitleOptions } from './utils/subs-presets.js';
 import { initializeProfileLayout } from './user-data/profile-layout.js';
 import { loadAniListWatchlists, setAniListProfileVisibility } from './user-data/anilist-renderer.js';
 import { initializeAvatarPicker } from './user-data/avatar-ui.js';
@@ -69,6 +70,7 @@ function setupStaticEventListeners() {
     initializeHelpPage();
     initializeTorboxPairing();
     initializeAniList();
+    initSubtitleOptions();
     initializeLibraryTabs();
     document.querySelectorAll('[data-library-settings]').forEach(button => {
         button.addEventListener('click', () => {

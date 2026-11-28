@@ -331,6 +331,11 @@
     --ui-accent: #93bbff;
 }
 
+::cue {
+    color: red !important;
+    background-color: lime !important;
+}
+
 html,
 body {
     width: 100%;

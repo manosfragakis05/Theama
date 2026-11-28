@@ -23,7 +23,6 @@ function createQueueCard(item, status, isCurrent = false) {
 
     card.querySelector('.queue-item-meta').textContent = [
         item.seriesTitle,
-        item.season,
         item.badge || (item.episodeNumber != null ? `Episode ${item.episodeNumber}` : '')
     ].filter(Boolean).join(' · ');
 

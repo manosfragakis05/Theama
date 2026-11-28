@@ -1,4 +1,3 @@
-import initModule from './streaming-engine.js';
 let wasm = null;
 let wasmLoading = null;
 let liveEngineCount = 0;
@@ -57,9 +56,11 @@ export async function detectContainer(url) {
 async function ensureWasm() {
     if (wasm) return wasm;
     if (!wasmLoading) {
-        wasmLoading = Promise.resolve(initModule()).then(module => {
+        wasmLoading = import('./streaming-engine.js').then(({ default: initModule }) => initModule()).then(module => {
             wasm = module;
             return module;
+        }).catch(error => {
+            throw new Error(`Could not load the player engine. Make sure runtime/streaming-engine.js and runtime/streaming_engine.wasm are uploaded together. ${error.message}`, { cause: error });
         }).finally(() => { wasmLoading = null; });
     }
     return wasmLoading;
@@ -77,10 +78,24 @@ function cleanSubtitleText(codec, rawText) {
     if (codec === "S_TEXT/ASS" || codec === "S_TEXT/SSA") {
         const parts = rawText.split(',');
         if (parts.length >= 9) {
-            let text = parts.slice(8).join(',');
-            text = text.replace(/\\N/gi, '\n');
-            text = text.replace(/\{[^}]+\}/g, '');
-            return text;
+            const text = parts.slice(8).join(',');
+            const segments = [];
+            let drawing = false;
+            let offset = 0;
+
+            for (const block of text.matchAll(/\{([^}]+)\}/g)) {
+                if (!drawing) segments.push(text.slice(offset, block.index));
+
+                // Drawing mode lasts until another \p tag or the end of this event.
+                // Match switches inside combined blocks without matching \pos or \pbo.
+                for (const tag of block[1].matchAll(/\\p\s*([+-]?\d+)/g)) {
+                    drawing = Number(tag[1]) > 0;
+                }
+                offset = block.index + block[0].length;
+            }
+
+            if (!drawing) segments.push(text.slice(offset));
+            return segments.join('').replace(/\\N/gi, '\n');
         }
     }
     // S_TEXT/UTF8 (SRT) comes through completely clean out of the box!

@@ -5,6 +5,7 @@ import { upsertWatchProgress } from '../user-data/watch-history.js';
 
 import { stopQueuePlayback } from './playlist.js';
 import { openExternalPlayer } from './external-players.js';
+import { getSubtitlePreset } from '../utils/subs-presets.js';
 
 export let art = null;
 let playbackGeneration = 0;
@@ -21,7 +22,7 @@ export async function startPlayer(url, name, localFileObject = null, media, play
     media = media ? { ...media, completionCounted: false } : null;
     const generation = playbackGeneration;
     const isCurrentPlayback = () => generation === playbackGeneration && (!playback || playback.isCurrent());
-    
+
     const defaultPlayer = getCurrentUserSettings().user_preferences.defaultPlayer || 'Internal';
     if (defaultPlayer !== 'Internal') {
         openExternalPlayer(url, name, localFileObject, defaultPlayer);
@@ -158,21 +159,26 @@ export async function startPlayer(url, name, localFileObject = null, media, play
         },
     });
 
+
     const playerArt = art;
     const video = playerArt.video;
 
+    const subsPreset = getSubtitlePreset();
+
+    applySubtitleCueStyle(subsPreset);
+    
     // ======================
     // RESTORE POSITION 
     //=======================
-    
+
     const resumeTime = media?.progressInSeconds ?? 0;
     let resumePending = Number.isFinite(resumeTime) && resumeTime > 0;
-    
+
     const removeResumeListeners = () => {
         video.removeEventListener('loadedmetadata', restorePosition);
         video.removeEventListener('loadeddata', restorePosition);
     };
-    
+
     // Skip to a timestamp
     const restorePosition = () => {
         if (!resumePending || art !== playerArt || generation !== playbackGeneration
@@ -481,6 +487,23 @@ export function stopPlayback({ notify = true } = {}) {
     const list = document.getElementById('file-list');
     if (list) list.style.opacity = '1';
     return generation;
+}
+
+function applySubtitleCueStyle(preset) {
+    let style = document.getElementById('subtitle-cue-style');
+
+    if (!style) {
+        style = document.createElement('style');
+        style.id = 'subtitle-cue-style';
+        document.head.append(style);
+    }
+
+    style.textContent = `
+        .art-video::cue {
+            color: ${preset.textColor};
+            background: ${preset.backgroundColor};
+        }
+    `;
 }
 
 export function handlePlaybackFailure(reason) {

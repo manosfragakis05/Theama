@@ -935,13 +935,6 @@
                                 <input type="checkbox" id="trust-device-toggle" class="custom-toggle" checked>
                             </label>
 
-                            <label class="flex items-center justify-between py-3 cursor-pointer select-none">
-                                <span class="text-white font-medium text-base">Parse and format addon
-                                    links.
-                                </span>
-                                <input type="checkbox" id="parse-links-toggle" class="custom-toggle" checked>
-                            </label>
-
                             <label class="flex items-center justify-between gap-3 py-3 cursor-pointer select-none">
                                 <span class="text-white font-medium text-base">Play immediately after adding to library
                                     <span id="play-on-add-login-hint" class="block text-xs text-slate-400 mt-1">Sign in to turn this off.</span>
@@ -975,6 +968,38 @@
                                 <p class="text-xs text-slate-400">These preferences sync to your Theama account when signed in.</p>
                             </fieldset>
 
+                            <label class="flex items-center justify-between py-3 cursor-pointer select-none">
+                                <span class="text-white font-medium text-base">Parse and format addon
+                                    links.
+                                </span>
+                                <input type="checkbox" id="parse-links-toggle" class="custom-toggle" checked>
+                            </label>
+
+                            <label class="flex items-center justify-between py-3 cursor-pointer select-none">
+                                <span class="text-white font-medium text-base">Link Torbox to Theama
+                                    Account.</span>
+                                <input type="checkbox" id="cloud-key-toggle" class="custom-toggle">
+                            </label>
+
+                            <label class="flex items-center justify-between py-3 cursor-pointer select-none">
+                                <span class="text-white font-medium text-base">Save Addons to Theama
+                                    Account.</span>
+                                <input type="checkbox" id="cloud-addons-toggle" class="custom-toggle">
+                            </label>
+                        </div>
+                    </section>
+
+                    <section>
+                        <h2 class="text-xl font-bold text-white mb-4 flex items-center gap-2">
+                            <svg class="w-6 h-6 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="m9 5 11 7-11 7V5Z"></path>
+                            </svg>
+                            Playback Settings
+                        </h2>
+
+                        <div class="bg-slate-800/40 border border-slate-700/50 p-6 py-3 rounded-2xl shadow-lg">
+
                             <div class="flex items-center justify-between gap-3 py-3">
                                 <span id="default-player-label"
                                     class="text-white font-medium text-base">
@@ -992,17 +1017,28 @@
                                 </button>
                             </div>
 
-                            <label class="flex items-center justify-between py-3 cursor-pointer select-none">
-                                <span class="text-white font-medium text-base">Link Torbox to Theama
-                                    Account.</span>
-                                <input type="checkbox" id="cloud-key-toggle" class="custom-toggle">
-                            </label>
+                            <div class="flex items-center justify-between gap-3 py-3">
+                                <span class="text-white font-medium text-base">Custom Subtitle Style
+                                    <span id="subtitle-presets-hint" class="block text-xs text-slate-400 mt-1">Create custom subtitle presets, stored locally.</span>
+                                </span>
+                                <div class="relative min-w-0 max-w-[60%]">
+                                    <select id="select-subtitles-preset-btn"
+                                        class="appearance-none min-h-11 w-full cursor-pointer rounded-xl border border-blue-500/30 bg-blue-500/10 py-2.5 pl-3.5 pr-10 text-sm font-semibold text-blue-300 shadow-sm transition-colors hover:border-blue-500/60 hover:bg-blue-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900">
+                                    </select>
+                                    <svg class="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2" aria-hidden="true" fill="none" stroke="currentColor"
+                                        viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="m6 9 6 6 6-6"></path>
+                                    </svg>
+                                </div>
+                            </div>
 
-                            <label class="flex items-center justify-between py-3 cursor-pointer select-none">
-                                <span class="text-white font-medium text-base">Save Addons to Theama
-                                    Account.</span>
-                                <input type="checkbox" id="cloud-addons-toggle" class="custom-toggle">
-                            </label>
+                            <div class="space-y-2">
+                                <div id="subtitle-preset-preview" aria-labelledby="subtitle-preview-label"
+                                    class="mx-auto flex h-28 w-full max-w-md items-end justify-center rounded-xl border border-slate-700 bg-gradient-to-br from-slate-800 to-slate-950 px-4 pb-4">
+                                    <span class="rounded-sm bg-black px-2 py-1 text-center text-base font-medium text-white">Your subtitle styling</span>
+                                </div>
+                            </div>
                         </div>
                     </section>
 

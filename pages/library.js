@@ -74,7 +74,7 @@ export async function fetchLibrary() {
         const libraryText = document.getElementById('library-info-text');
         libraryText.textContent = 'Could not load your cloud library. Please try again.';
         libraryText.classList.remove('hidden');
-        showToast("Could not load your cloud library. See the console for details.", 'error');
+        showToast("Could not load your cloud library.", 'error');
     }
 }
 
@@ -127,7 +127,7 @@ export async function deleteFromTorbox(torrentId, event, torboxType = 'torrent')
         }
     } catch (e) {
         console.error("Delete Error:", e);
-        showToast("Failed to delete torrent.", 'error');
+        showToast("Failed to delete.", 'error');
         return false;
     }
 }
