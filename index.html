@@ -208,7 +208,8 @@
                     </div>
                 </div>
 
-                <div class="sidebar-footer mt-auto border-t border-slate-800 p-4 flex items-center justify-end shrink-0">
+                <div
+                    class="sidebar-footer mt-auto border-t border-slate-800 p-4 flex items-center justify-end shrink-0">
                     <button id="sidebar-collapse-btn" aria-label="Toggle sidebar" title="Toggle sidebar"
                         class="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-all focus:outline-none">
                         <svg class="w-5 h-5 rotate-90 transition-transform duration-300" fill="none"
@@ -226,12 +227,14 @@
                     class="hidden flex-none w-full bg-black pt-[env(safe-area-inset-top)] shadow-2xl transition-all duration-300 z-30 relative">
                     <div class="max-w-5xl mx-auto relative">
                         <div class="artplayer-app w-full aspect-video"></div>
-                        <button id="external-player-btn" type="button" aria-label="Open in external player" title="Open in external player"
+                        <button id="external-player-btn" type="button" aria-label="Open in external player"
+                            title="Open in external player"
                             class="hidden absolute top-3 right-14 z-40 flex h-11 w-11 items-center justify-center text-white drop-shadow-md transition-colors hover:text-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 md:!hidden">
                             <svg class="h-6 w-6" aria-hidden="true" fill="none" stroke="currentColor"
                                 viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path>
+                                    d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14">
+                                </path>
                             </svg>
                         </button>
                         <button id="close-player-btn" type="button" aria-label="Close player" title="Close player"
@@ -287,11 +290,11 @@
                     </ol>
                 </section>
 
-                <div id="home-page" class="page-view flex-none min-h-[50vh] !pb-[calc(7rem+env(safe-area-inset-bottom))] max-md:!px-0 max-md:!pt-0 md:!pb-8">
+                <div id="home-page"
+                    class="page-view flex-none min-h-[50vh] !pb-[calc(7rem+env(safe-area-inset-bottom))] max-md:!px-0 max-md:!pt-0 md:!pb-8">
                     <section id="home-hero"
                         class="relative isolate min-h-[clamp(34rem,150vw,56rem)] overflow-hidden bg-slate-800 select-none [-webkit-touch-callout:none] md:min-h-[clamp(32rem,68svh,43rem)] md:rounded-xl [&_*]:select-none"
-                        aria-label="Trending this week"
-                        aria-roledescription="carousel" aria-busy="true">
+                        aria-label="Trending this week" aria-roledescription="carousel" aria-busy="true">
                         <button id="home-calendar-btn" type="button" data-target="calendar-page"
                             aria-label="Open release calendar" title="Release calendar"
                             class="nav-link absolute right-4 top-[max(1rem,env(safe-area-inset-top))] z-30 grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-slate-900/50 text-white shadow-lg backdrop-blur-sm transition-colors hover:bg-white/20 md:hidden">
@@ -299,19 +302,26 @@
                                 <use href="#icon-calendar"></use>
                             </svg>
                         </button>
-                        <div class="flex [min-height:inherit] flex-col items-start justify-center gap-3 bg-gradient-to-bl from-slate-700 to-slate-900 p-8 text-slate-300" role="status">
-                            <span class="text-[11px] font-extrabold uppercase tracking-[.2em] text-blue-200">Trending this week</span>
+                        <div class="flex [min-height:inherit] flex-col items-start justify-center gap-3 bg-gradient-to-bl from-slate-700 to-slate-900 p-8 text-slate-300"
+                            role="status">
+                            <span class="text-[11px] font-extrabold uppercase tracking-[.2em] text-blue-200">Trending
+                                this week</span>
                             <p>Loading this week's picks...</p>
                         </div>
                     </section>
-                    <section id="home-watch-progress" class="min-w-0 px-4 pt-8 md:px-0" aria-labelledby="home-watch-heading"
-                        aria-busy="false">
+                    <section id="home-watch-progress" class="min-w-0 px-4 pt-8 md:px-0"
+                        aria-labelledby="home-watch-heading" aria-busy="false">
                         <div class="home-watch-header mb-4 flex items-center justify-between gap-3">
-                            <h2 id="home-watch-heading" class="home-watch-heading text-xl font-bold">Recently watched</h2>
-                            <button type="button" class="home-watch-restore hidden shrink-0 rounded px-2 py-1 text-xs text-slate-400 hover:text-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400">Show hidden</button>
+                            <h2 id="home-watch-heading" class="home-watch-heading text-xl font-bold">Recently watched
+                            </h2>
+                            <button type="button"
+                                class="home-watch-restore hidden shrink-0 rounded px-2 py-1 text-xs text-slate-400 hover:text-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400">Show
+                                hidden</button>
                         </div>
-                        <p class="home-watch-message home-empty-state text-sm text-slate-400" role="status">Start watching to track your movies and series.</p>
-                        <div id="home-watch-row" class="draggable-row scrollbar-hide flex gap-4 overflow-x-auto pb-3 cursor-grab"
+                        <p class="home-watch-message home-empty-state text-sm text-slate-400" role="status">Start
+                            watching to track your movies and series.</p>
+                        <div id="home-watch-row"
+                            class="draggable-row scrollbar-hide flex gap-4 overflow-x-auto pb-3 cursor-grab"
                             tabindex="0" role="list" aria-labelledby="home-watch-heading"></div>
                     </section>
                     <section id="home-recommendations" class="min-w-0 space-y-10 px-4 pt-8 md:px-0"
@@ -324,8 +334,13 @@
                         <p class="text-sm text-slate-400 mt-2">Your favourites, saved titles, and cloud collection.</p>
                     </div>
                     <form role="search" class="page-search relative w-full max-w-xl" aria-label="Search your library">
-                        <input id="library-search-input" type="search" placeholder="Search your library" aria-label="Search your library" autocomplete="off" class="w-full bg-slate-800 border border-slate-700 text-white pl-10 pr-4 py-3 rounded-xl text-sm focus:ring-2 focus:ring-blue-600 outline-none transition-all">
-                        <svg class="absolute left-3 top-3.5 w-5 h-5 text-slate-400 pointer-events-none" fill="none" stroke="currentColor" aria-hidden="true"><use href="#icon-search"></use></svg>
+                        <input id="library-search-input" type="search" placeholder="Search your library"
+                            aria-label="Search your library" autocomplete="off"
+                            class="w-full bg-slate-800 border border-slate-700 text-white pl-10 pr-4 py-3 rounded-xl text-sm focus:ring-2 focus:ring-blue-600 outline-none transition-all">
+                        <svg class="absolute left-3 top-3.5 w-5 h-5 text-slate-400 pointer-events-none" fill="none"
+                            stroke="currentColor" aria-hidden="true">
+                            <use href="#icon-search"></use>
+                        </svg>
                     </form>
                     <div aria-label="Library sections" class="flex gap-2 mb-6 border-b border-slate-800 pb-3">
                         <button id="library-tab" type="button" aria-selected="true" tabindex="0"
@@ -333,8 +348,8 @@
                             class="px-5 py-2 rounded-lg font-bold text-slate-400 hover:text-white hover:bg-slate-800 transition-colors aria-selected:bg-blue-600 aria-selected:text-white">
                             Library
                         </button>
-                        <button id="cloud-tab" type="button" aria-selected="false" tabindex="-1" aria-controls="cloud-panel"
-                            data-library-tab="cloud-panel"
+                        <button id="cloud-tab" type="button" aria-selected="false" tabindex="-1"
+                            aria-controls="cloud-panel" data-library-tab="cloud-panel"
                             class="px-5 py-2 rounded-lg font-bold text-slate-400 hover:text-white hover:bg-slate-800 transition-colors aria-selected:bg-blue-600 aria-selected:text-white">
                             Cloud
                         </button>
@@ -395,9 +410,15 @@
                 <div id="discover-page" class="page-view hidden flex flex-col gap-10">
                     <div class="space-y-5">
                         <h1 class="text-3xl md:text-4xl font-bold text-white tracking-tight">Discover</h1>
-                        <form role="search" class="page-search relative w-full max-w-xl" aria-label="Search movies and series">
-                            <input id="discover-search-input" type="search" placeholder="Search movies and series" aria-label="Search movies and series" autocomplete="off" class="w-full bg-slate-800 border border-slate-700 text-white pl-10 pr-4 py-3 rounded-xl text-sm focus:ring-2 focus:ring-blue-600 outline-none transition-all">
-                            <svg class="absolute left-3 top-3.5 w-5 h-5 text-slate-400 pointer-events-none" fill="none" stroke="currentColor" aria-hidden="true"><use href="#icon-search"></use></svg>
+                        <form role="search" class="page-search relative w-full max-w-xl"
+                            aria-label="Search movies and series">
+                            <input id="discover-search-input" type="search" placeholder="Search movies and series"
+                                aria-label="Search movies and series" autocomplete="off"
+                                class="w-full bg-slate-800 border border-slate-700 text-white pl-10 pr-4 py-3 rounded-xl text-sm focus:ring-2 focus:ring-blue-600 outline-none transition-all">
+                            <svg class="absolute left-3 top-3.5 w-5 h-5 text-slate-400 pointer-events-none" fill="none"
+                                stroke="currentColor" aria-hidden="true">
+                                <use href="#icon-search"></use>
+                            </svg>
                         </form>
                     </div>
 
@@ -473,37 +494,56 @@
                 <div id="profile-page" class="page-view hidden profile-page" data-public="false">
                     <header class="profile-header">
                         <button id="back-to-profile-btn" type="button" class="hidden profile-back">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M15 19l-7-7 7-7"></path>
                             </svg>
                             My profile
                         </button>
                         <div class="profile-header-main">
                             <div class="profile-identity">
-                                <button id="profile-avatar-btn" type="button" class="profile-avatar-button" aria-label="Profile picture" disabled>
+                                <button id="profile-avatar-btn" type="button" class="profile-avatar-button"
+                                    aria-label="Profile picture" disabled>
                                     <span id="profile-avatar-initial" class="profile-avatar" aria-hidden="true">G</span>
-                                    <span id="profile-avatar-camera" class="profile-avatar-camera" aria-hidden="true" hidden>
-                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14.5 4h-5L7 7H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2h-3z"/><circle cx="12" cy="13" r="4"/></svg>
+                                    <span id="profile-avatar-camera" class="profile-avatar-camera" aria-hidden="true"
+                                        hidden>
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none"
+                                            stroke="currentColor" stroke-width="1.8">
+                                            <path
+                                                d="M14.5 4h-5L7 7H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2h-3z" />
+                                            <circle cx="12" cy="13" r="4" />
+                                        </svg>
                                     </span>
                                 </button>
                                 <div class="profile-identity-copy">
                                     <p id="profile-eyebrow" class="profile-eyebrow">YOUR PROFILE</p>
                                     <h1 class="profile-name"><span id="profile-username-display">Guest</span></h1>
-                                    <p id="profile-description" class="profile-description">Your collection, all in one place.</p>
-                                    <button id="profile-picture-action" type="button" class="profile-picture-action" hidden>Add picture</button>
+                                    <p id="profile-description" class="profile-description">Your collection, all in one
+                                        place.</p>
+                                    <button id="profile-picture-action" type="button" class="profile-picture-action"
+                                        hidden>Add picture</button>
                                 </div>
                             </div>
                             <div class="profile-actions">
                                 <button id="profile-follow-btn" type="button" data-friend-id="" class="hidden">
-                                    <svg id="follow-icon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"></svg>
+                                    <svg id="follow-icon" class="w-4 h-4" fill="none" stroke="currentColor"
+                                        viewBox="0 0 24 24" aria-hidden="true"></svg>
                                     <span id="follow-text">Follow</span>
                                 </button>
-                                <button id="profile-share-btn" type="button" class="profile-button" title="Share profile" aria-label="Share profile">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" aria-hidden="true"><use href="#icon-share"></use></svg>
+                                <button id="profile-share-btn" type="button" class="profile-button"
+                                    title="Share profile" aria-label="Share profile">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" aria-hidden="true">
+                                        <use href="#icon-share"></use>
+                                    </svg>
                                     <span>Share</span>
                                 </button>
-                                <button id="profile-settings-btn" type="button" class="profile-button profile-button-icon" title="Profile settings" aria-label="Profile settings">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" aria-hidden="true"><use href="#icon-settings"></use></svg>
+                                <button id="profile-settings-btn" type="button"
+                                    class="profile-button profile-button-icon" title="Profile settings"
+                                    aria-label="Profile settings">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" aria-hidden="true">
+                                        <use href="#icon-settings"></use>
+                                    </svg>
                                 </button>
                             </div>
                         </div>
@@ -511,8 +551,11 @@
 
                     <details id="profile-friends-section" class="profile-friends md:hidden">
                         <summary>
-                            <span id="profile-friends-heading">Following <span id="profile-friends-count" class="profile-count">0</span></span>
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" aria-hidden="true"><use href="#icon-arrow"></use></svg>
+                            <span id="profile-friends-heading">Following <span id="profile-friends-count"
+                                    class="profile-count">0</span></span>
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" aria-hidden="true">
+                                <use href="#icon-arrow"></use>
+                            </svg>
                         </summary>
                         <div id="profile-friends-list" class="profile-friends-list">
                             <div id="profile-friends-empty" class="profile-friends-empty">
@@ -521,41 +564,57 @@
                         </div>
                     </details>
 
-                    <div id="profile-source-tabs" class="profile-source-tabs" role="tablist" aria-label="Profile collections">
+                    <div id="profile-source-tabs" class="profile-source-tabs" role="tablist"
+                        aria-label="Profile collections">
                         <button id="profile-watchlists-tab" type="button" role="tab" class="profile-source-tab"
-                            data-profile-source="watchlists" aria-selected="true" aria-controls="profile-watchlists-panel" tabindex="0">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" aria-hidden="true"><use href="#icon-save"></use></svg>
+                            data-profile-source="watchlists" aria-selected="true"
+                            aria-controls="profile-watchlists-panel" tabindex="0">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" aria-hidden="true">
+                                <use href="#icon-save"></use>
+                            </svg>
                             Watchlists
                         </button>
                         <button id="profile-anilist-tab" type="button" role="tab" class="profile-source-tab"
-                            data-profile-source="anilist" aria-selected="false" aria-controls="profile-anilist-panel" tabindex="-1">
+                            data-profile-source="anilist" aria-selected="false" aria-controls="profile-anilist-panel"
+                            tabindex="-1">
                             <span class="profile-anilist-mark" aria-hidden="true">A</span>
                             AniList
                         </button>
                     </div>
 
-                    <section id="profile-watchlists-panel" class="profile-panel" role="tabpanel" aria-labelledby="profile-watchlists-tab" tabindex="0">
+                    <section id="profile-watchlists-panel" class="profile-panel" role="tabpanel"
+                        aria-labelledby="profile-watchlists-tab" tabindex="0">
                         <div class="profile-section-header">
                             <div>
                                 <h2 id="profile-watchlists-heading">Your watchlists</h2>
-                                <p id="profile-watchlists-description">The films and series you want to come back to.</p>
+                                <p id="profile-watchlists-description">The films and series you want to come back to.
+                                </p>
                             </div>
-                            <button id="profile-create-list-btn" type="button" class="profile-button profile-button-primary"
+                            <button id="profile-create-list-btn" type="button"
+                                class="profile-button profile-button-primary"
                                 onclick="document.getElementById('create-list-modal').classList.remove('hidden')">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                    aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M12 4v16m8-8H4"></path>
+                                </svg>
                                 New list
                             </button>
                         </div>
                         <div class="profile-collections">
                             <div id="default-watchlists-container" class="watchlist-section">
                                 <h3 class="profile-row-heading">
-                                    <svg class="w-4 h-4 text-rose-400" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                                        <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"></path>
+                                    <svg class="w-4 h-4 text-rose-400" fill="currentColor" viewBox="0 0 24 24"
+                                        aria-hidden="true">
+                                        <path
+                                            d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z">
+                                        </path>
                                     </svg>
                                     Favourites
                                     <span class="profile-row-count profile-count"></span>
                                 </h3>
-                                <div id="watchlist-track-favourites" class="wl-row-track draggable-row scrollbar-hide" tabindex="0" aria-label="Favourites">
+                                <div id="watchlist-track-favourites" class="wl-row-track draggable-row scrollbar-hide"
+                                    tabindex="0" aria-label="Favourites">
                                     <div id="favourites-empty-state" class="profile-empty-state">
                                         <p>No favourites yet</p>
                                         <span>Save a film or series to find it here.</span>
@@ -566,57 +625,88 @@
                         </div>
                     </section>
 
-                    <div id="profile-anilist-panel" class="profile-panel" role="tabpanel" aria-labelledby="profile-anilist-tab" tabindex="0" hidden>
-                        <section id="profile-anilist-section" class="hidden" aria-labelledby="profile-anilist-heading" aria-busy="false">
+                    <div id="profile-anilist-panel" class="profile-panel" role="tabpanel"
+                        aria-labelledby="profile-anilist-tab" tabindex="0" hidden>
+                        <section id="profile-anilist-section" class="hidden" aria-labelledby="profile-anilist-heading"
+                            aria-busy="false">
                             <div class="profile-section-header">
                                 <div>
                                     <div class="profile-anilist-title">
                                         <h2 id="profile-anilist-heading">Your anime collection</h2>
                                     </div>
-                                    <p id="profile-anilist-account-description">Your AniList lists, together in your profile.</p>
+                                    <p id="profile-anilist-account-description">Your AniList lists, together in your
+                                        profile.</p>
                                 </div>
-                                <button id="profile-anilist-refresh" type="button" class="hidden profile-button" title="Refresh AniList lists">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M20 7v5h-5M4 17v-5h5M6.1 7a7 7 0 0111.6-2L20 8M4 16l2.3 3A7 7 0 0017.9 17"></path></svg>
+                                <button id="profile-anilist-refresh" type="button" class="hidden profile-button"
+                                    title="Refresh AniList lists">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                        aria-hidden="true">
+                                        <path stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+                                            d="M20 7v5h-5M4 17v-5h5M6.1 7a7 7 0 0111.6-2L20 8M4 16l2.3 3A7 7 0 0017.9 17">
+                                        </path>
+                                    </svg>
                                     Refresh
                                 </button>
                             </div>
-                            <section id="profile-anilist-stats" class="ani-overview" aria-labelledby="anilist-stats-heading" aria-busy="false" hidden>
+                            <section id="profile-anilist-stats" class="ani-overview"
+                                aria-labelledby="anilist-stats-heading" aria-busy="false" hidden>
                                 <div class="ani-stats-hero">
                                     <div class="ani-stats-header">
                                         <h3 id="anilist-stats-heading">AniList Stats</h3>
                                     </div>
                                     <dl class="ani-stats-totals">
                                         <div class="ani-stat ani-stat--anime">
-                                            <dt><span class="ani-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3V9Z"/></svg></span>Total anime</dt>
+                                            <dt><span class="ani-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"
+                                                        fill="none" stroke="currentColor" stroke-width="1.6">
+                                                        <rect x="3" y="5" width="18" height="14" rx="3" />
+                                                        <path d="m10 9 5 3-5 3V9Z" />
+                                                    </svg></span>Total anime</dt>
                                             <dd id="anilist-total-anime" class="ani-stat-value">—</dd>
                                             <dd class="ani-stat-caption">Stories in the collection</dd>
                                         </div>
                                         <div class="ani-stat ani-stat--episodes">
-                                            <dt><span class="ani-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="3" width="16" height="15" rx="3"/><path d="M3 7v11a3 3 0 0 0 3 3h11M9 8h8M9 12h5"/></svg></span>Episodes watched</dt>
+                                            <dt><span class="ani-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"
+                                                        fill="none" stroke="currentColor" stroke-width="1.6">
+                                                        <rect x="5" y="3" width="16" height="15" rx="3" />
+                                                        <path d="M3 7v11a3 3 0 0 0 3 3h11M9 8h8M9 12h5" />
+                                                    </svg></span>Episodes watched</dt>
                                             <dd id="anilist-total-episodes" class="ani-stat-value">—</dd>
                                             <dd class="ani-stat-caption">One more episode, every time</dd>
                                         </div>
                                         <div class="ani-stat ani-stat--time">
-                                            <dt><span class="ani-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>Time watched</dt>
+                                            <dt><span class="ani-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"
+                                                        fill="none" stroke="currentColor" stroke-width="1.6">
+                                                        <circle cx="12" cy="12" r="9" />
+                                                        <path d="M12 7v5l3 2" />
+                                                    </svg></span>Time watched</dt>
                                             <dd id="anilist-total-time" class="ani-stat-value">—</dd>
-                                            <dd id="anilist-total-hours" class="ani-stat-caption">Time spent watching</dd>
+                                            <dd id="anilist-total-hours" class="ani-stat-caption">Time spent watching
+                                            </dd>
                                         </div>
                                     </dl>
-                                    <p class="ani-stats-note">Lifetime totals reported by AniList. Updates may take a little time to appear.</p>
+                                    <p class="ani-stats-note">Lifetime totals reported by AniList. Updates may take a
+                                        little time to appear.</p>
                                 </div>
-                                <div class="ani-highlights-header"><h3>The standouts</h3></div>
+                                <div class="ani-highlights-header">
+                                    <h3>The standouts</h3>
+                                </div>
                                 <div id="profile-anilist-highlights" class="ani-highlights"></div>
                                 <div class="ani-stats-feedback">
                                     <p id="profile-anilist-stats-status" role="status" aria-live="polite" hidden></p>
-                                    <button id="profile-anilist-stats-retry" type="button" class="profile-button" hidden>Retry stats</button>
+                                    <button id="profile-anilist-stats-retry" type="button" class="profile-button"
+                                        hidden>Retry stats</button>
                                 </div>
                             </section>
-                            <p id="profile-anilist-status" role="status" aria-live="polite" class="hidden profile-anilist-status"></p>
+                            <p id="profile-anilist-status" role="status" aria-live="polite"
+                                class="hidden profile-anilist-status"></p>
                             <div id="profile-anilist-lists" class="profile-anilist-lists"></div>
                             <div class="profile-anilist-actions">
-                                <button id="profile-anilist-connect" type="button" class="profile-button profile-button-primary">Connect AniList</button>
-                                <button id="profile-anilist-retry" type="button" class="hidden profile-button">Try again</button>
-                                <button id="profile-anilist-more" type="button" class="hidden profile-button">Load more anime</button>
+                                <button id="profile-anilist-connect" type="button"
+                                    class="profile-button profile-button-primary">Connect AniList</button>
+                                <button id="profile-anilist-retry" type="button" class="hidden profile-button">Try
+                                    again</button>
+                                <button id="profile-anilist-more" type="button" class="hidden profile-button">Load more
+                                    anime</button>
                             </div>
                         </section>
                     </div>
@@ -631,12 +721,15 @@
 
                     <button id="open-help-btn" type="button" aria-controls="help-page"
                         class="flex items-center gap-4 rounded-2xl border border-blue-500/20 bg-blue-500/5 p-5 text-left transition-colors hover:border-blue-500/40 hover:bg-blue-500/10">
-                        <svg class="w-6 h-6 shrink-0 text-blue-400" aria-hidden="true" fill="none" stroke="currentColor">
+                        <svg class="w-6 h-6 shrink-0 text-blue-400" aria-hidden="true" fill="none"
+                            stroke="currentColor">
                             <use href="#icon-help"></use>
                         </svg>
                         <span class="flex-1"><span class="block font-bold text-white">Setup &amp; Help</span>
-                            <span class="block mt-1 text-sm text-slate-400">Create a free account, set up add-ons, and find your way around.</span></span>
-                        <svg class="w-5 h-5 shrink-0 -rotate-90 text-slate-400" aria-hidden="true" fill="none" stroke="currentColor">
+                            <span class="block mt-1 text-sm text-slate-400">Create a free account, set up add-ons, and
+                                find your way around.</span></span>
+                        <svg class="w-5 h-5 shrink-0 -rotate-90 text-slate-400" aria-hidden="true" fill="none"
+                            stroke="currentColor">
                             <use href="#icon-arrow"></use>
                         </svg>
                     </button>
@@ -824,7 +917,8 @@
                                 <div class="flex justify-between items-start">
                                     <div>
                                         <h3 id="torbox-settings" class="font-bold text-white text-lg">TorBox API</h3>
-                                        <p class="text-sm text-slate-400 mt-1">Optional: browse and organise your existing TorBox cloud library</p>
+                                        <p class="text-sm text-slate-400 mt-1">Optional: browse and organise your
+                                            existing TorBox cloud library</p>
                                     </div>
 
                                     <span id="tb-status-connected"
@@ -844,27 +938,34 @@
                                         Pair with TorBox
                                     </button>
 
-                                    <div id="torbox-pairing" class="hidden bg-slate-900/70 border border-slate-700 rounded-xl p-4 space-y-3">
-                                        <p class="text-sm text-slate-300">Open TorBox and enter this pairing code to connect your account.</p>
+                                    <div id="torbox-pairing"
+                                        class="hidden bg-slate-900/70 border border-slate-700 rounded-xl p-4 space-y-3">
+                                        <p class="text-sm text-slate-300">Open TorBox and enter this pairing code to
+                                            connect your account.</p>
                                         <p id="torbox-pair-code" aria-label="TorBox pairing code"
-                                            class="text-center text-3xl font-mono font-bold tracking-widest text-white select-all"></p>
+                                            class="text-center text-3xl font-mono font-bold tracking-widest text-white select-all">
+                                        </p>
                                         <p id="torbox-pair-expiry" class="text-center text-xs text-slate-400"></p>
                                         <a id="torbox-pair-link" target="_blank" rel="noopener noreferrer"
                                             class="block w-full text-center bg-blue-600 hover:bg-blue-500 text-white py-3 rounded-xl transition-all font-bold text-sm">
                                             Open TorBox pairing page
                                         </a>
-                                        <p class="text-xs text-slate-400">You can also enter the code at tor.box/link on another device. Keep Theama open; it will connect automatically after approval.</p>
+                                        <p class="text-xs text-slate-400">You can also enter the code at tor.box/link on
+                                            another device. Keep Theama open; it will connect automatically after
+                                            approval.</p>
                                         <button id="torbox-pair-cancel" type="button"
-                                            class="w-full text-sm text-slate-400 hover:text-white py-2">Cancel pairing</button>
+                                            class="w-full text-sm text-slate-400 hover:text-white py-2">Cancel
+                                            pairing</button>
                                     </div>
-                                    <p id="torbox-pair-status" role="status" aria-live="polite" class="hidden text-sm text-slate-300"></p>
+                                    <p id="torbox-pair-status" role="status" aria-live="polite"
+                                        class="hidden text-sm text-slate-300"></p>
 
                                     <details id="torbox-manual-auth">
-                                        <summary class="cursor-pointer text-sm text-slate-400 hover:text-white py-1">Use an API key instead</summary>
+                                        <summary class="cursor-pointer text-sm text-slate-400 hover:text-white py-1">Use
+                                            an API key instead</summary>
                                         <div class="flex flex-col gap-3 mt-3">
                                             <input id="api-input" type="password" placeholder="Enter TorBox API Key"
-                                                aria-label="TorBox API key"
-                                                autocomplete="off"
+                                                aria-label="TorBox API key" autocomplete="off"
                                                 class="w-full bg-slate-900 border border-slate-700 p-3.5 rounded-xl text-sm text-white outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all placeholder:text-slate-600">
 
                                             <button id="login-btn" type="submit"
@@ -889,13 +990,15 @@
                                 <div class="flex justify-between items-start gap-3">
                                     <div>
                                         <h3 id="anilist-heading" class="font-bold text-white text-lg">AniList</h3>
-                                        <p class="text-sm text-slate-400 mt-1">Connect your anime account to get started.</p>
+                                        <p class="text-sm text-slate-400 mt-1">Connect your anime account to get
+                                            started.</p>
                                     </div>
                                     <span id="anilist-status"
                                         class="shrink-0 bg-slate-900/50 text-slate-300 px-2.5 py-1 rounded-md text-xs font-bold border border-slate-700">Disconnected</span>
                                 </div>
                                 <div class="flex flex-col gap-3">
-                                    <div id="anilist-account" class="hidden bg-slate-900/70 border border-slate-700 rounded-xl p-4">
+                                    <div id="anilist-account"
+                                        class="hidden bg-slate-900/70 border border-slate-700 rounded-xl p-4">
                                         <p class="text-xs text-slate-400 mb-1">Connected as</p>
                                         <a id="anilist-profile" target="_blank" rel="noopener noreferrer"
                                             class="font-bold text-blue-400 hover:text-blue-300 break-all"></a>
@@ -909,9 +1012,15 @@
                                         Disconnect AniList
                                     </button>
                                     <button id="anilist-retry-btn" type="button"
-                                        class="hidden w-full text-sm text-blue-400 hover:text-blue-300 py-2">Check connection again</button>
-                                    <p id="anilist-message" role="status" aria-live="polite" class="hidden text-sm text-slate-300"></p>
-                                    <p class="text-xs text-slate-400">Your access token stays on this device and follows your &ldquo;Trust this device&rdquo; setting. When signed in to Theama, your AniList account is linked to your public profile. Visitors see only data AniList makes public. Disconnecting removes this profile link and keeps your AniList account and lists.</p>
+                                        class="hidden w-full text-sm text-blue-400 hover:text-blue-300 py-2">Check
+                                        connection again</button>
+                                    <p id="anilist-message" role="status" aria-live="polite"
+                                        class="hidden text-sm text-slate-300"></p>
+                                    <p class="text-xs text-slate-400">Your access token stays on this device and follows
+                                        your &ldquo;Trust this device&rdquo; setting. When signed in to Theama, your
+                                        AniList account is linked to your public profile. Visitors see only data AniList
+                                        makes public. Disconnecting removes this profile link and keeps your AniList
+                                        account and lists.</p>
                                 </div>
                             </div>
 
@@ -937,35 +1046,49 @@
 
                             <label class="flex items-center justify-between gap-3 py-3 cursor-pointer select-none">
                                 <span class="text-white font-medium text-base">Play immediately after adding to library
-                                    <span id="play-on-add-login-hint" class="block text-xs text-slate-400 mt-1">Sign in to turn this off.</span>
+                                    <span id="play-on-add-login-hint" class="block text-xs text-slate-400 mt-1">Sign in
+                                        to turn this off.</span>
                                 </span>
-                                <input type="checkbox" id="play-on-add-toggle" class="custom-toggle disabled:opacity-50 disabled:cursor-not-allowed" aria-describedby="play-on-add-login-hint" checked disabled>
+                                <input type="checkbox" id="play-on-add-toggle"
+                                    class="custom-toggle disabled:opacity-50 disabled:cursor-not-allowed"
+                                    aria-describedby="play-on-add-login-hint" checked disabled>
                             </label>
 
                             <label class="flex items-center justify-between gap-3 py-3 cursor-pointer select-none">
                                 <span class="text-white font-medium text-base">Play first source
-                                    <span id="play-first-source-hint" class="block text-xs text-slate-400 mt-1">Play or Add automatically selects the first matching source in add-on order.</span>
+                                    <span id="play-first-source-hint" class="block text-xs text-slate-400 mt-1">Play or
+                                        Add automatically selects the first matching source in add-on order.</span>
                                 </span>
-                                <input type="checkbox" id="play-first-source-toggle" class="custom-toggle" aria-describedby="play-first-source-hint">
+                                <input type="checkbox" id="play-first-source-toggle" class="custom-toggle"
+                                    aria-describedby="play-first-source-hint">
                             </label>
 
-                            <fieldset id="play-first-source-options" class="pb-3 space-y-3 disabled:opacity-50" disabled>
+                            <fieldset id="play-first-source-options" class="pb-3 space-y-3 disabled:opacity-50"
+                                disabled>
                                 <legend class="sr-only">Automatic source selection</legend>
                                 <div class="flex items-center justify-between gap-3">
-                                    <label for="play-first-source-resolution" class="text-sm text-slate-300">Resolution bucket</label>
-                                    <select id="play-first-source-resolution" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-blue-500">
+                                    <label for="play-first-source-resolution" class="text-sm text-slate-300">Resolution
+                                        bucket</label>
+                                    <select id="play-first-source-resolution"
+                                        class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-blue-500">
                                         <option value="4K">4K UHD</option>
                                         <option value="1080p" selected>1080p HD</option>
                                         <option value="other">720p / Others</option>
                                     </select>
                                 </div>
                                 <div class="flex items-center justify-between gap-3">
-                                    <label for="play-first-source-max-size" class="text-sm text-slate-300">Max size for 2 hours (GB)</label>
-                                    <input id="play-first-source-max-size" type="number" min="0.01" step="any" inputmode="decimal" placeholder="No limit" aria-describedby="play-first-source-size-hint"
+                                    <label for="play-first-source-max-size" class="text-sm text-slate-300">Max size for
+                                        2 hours (GB)</label>
+                                    <input id="play-first-source-max-size" type="number" min="0.01" step="any"
+                                        inputmode="decimal" placeholder="No limit"
+                                        aria-describedby="play-first-source-size-hint"
                                         class="w-28 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-blue-500">
                                 </div>
-                                <p id="play-first-source-size-hint" class="text-xs text-slate-400">Scales with movie or episode duration: 6 GB for 2 hours allows 1 GB for 20 minutes. Leave blank for no limit. With a limit, unknown sizes or durations require manual selection.</p>
-                                <p class="text-xs text-slate-400">These preferences sync to your Theama account when signed in.</p>
+                                <p id="play-first-source-size-hint" class="text-xs text-slate-400">Scales with movie or
+                                    episode duration: 6 GB for 2 hours allows 1 GB for 20 minutes. Leave blank for no
+                                    limit. With a limit, unknown sizes or durations require manual selection.</p>
+                                <p class="text-xs text-slate-400">These preferences sync to your Theama account when
+                                    signed in.</p>
                             </fieldset>
 
                             <label class="flex items-center justify-between py-3 cursor-pointer select-none">
@@ -991,7 +1114,8 @@
 
                     <section>
                         <h2 class="text-xl font-bold text-white mb-4 flex items-center gap-2">
-                            <svg class="w-6 h-6 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <svg class="w-6 h-6 text-gray-400 shrink-0" fill="none" stroke="currentColor"
+                                viewBox="0 0 24 24" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="m9 5 11 7-11 7V5Z"></path>
                             </svg>
@@ -1001,8 +1125,7 @@
                         <div class="bg-slate-800/40 border border-slate-700/50 p-6 py-3 rounded-2xl shadow-lg">
 
                             <div class="flex items-center justify-between gap-3 py-3">
-                                <span id="default-player-label"
-                                    class="text-white font-medium text-base">
+                                <span id="default-player-label" class="text-white font-medium text-base">
                                     Default Player
                                 </span>
                                 <button id="select-player-btn" type="button"
@@ -1019,24 +1142,49 @@
 
                             <div class="flex items-center justify-between gap-3 py-3">
                                 <span class="text-white font-medium text-base">Custom Subtitle Style
-                                    <span id="subtitle-presets-hint" class="block text-xs text-slate-400 mt-1">Create custom subtitle presets, stored locally.</span>
+                                    <span id="subtitle-presets-hint" class="block text-xs text-slate-400 mt-1">Create
+                                        custom subtitle presets, stored locally.</span>
                                 </span>
-                                <div class="relative min-w-0 max-w-[60%]">
-                                    <select id="select-subtitles-preset-btn"
-                                        class="appearance-none min-h-11 w-full cursor-pointer rounded-xl border border-blue-500/30 bg-blue-500/10 py-2.5 pl-3.5 pr-10 text-sm font-semibold text-blue-300 shadow-sm transition-colors hover:border-blue-500/60 hover:bg-blue-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900">
-                                    </select>
-                                    <svg class="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2" aria-hidden="true" fill="none" stroke="currentColor"
-                                        viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="m6 9 6 6 6-6"></path>
-                                    </svg>
+                                <div class="flex items-end gap-2">
+                                    <div class="relative min-w-0 max-w-[60%]">
+                                        <select id="select-subtitles-preset-btn"
+                                            class="appearance-none min-h-11 w-full cursor-pointer rounded-xl border border-blue-500/30 bg-blue-500/10 py-2.5 pl-3.5 pr-10 text-sm font-semibold text-blue-300 shadow-sm transition-colors hover:border-blue-500/60 hover:bg-blue-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900">
+                                        </select>
+                                        <svg class="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2"
+                                            aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="m6 9 6 6 6-6"></path>
+                                        </svg>
+                                    </div>
+
+                                    <div class="relative min-w-0 max-w-[60%]">
+                                        <select id="select-subtitles-size-btn"
+                                            class="appearance-none min-h-11 w-full cursor-pointer rounded-xl border border-blue-500/30 bg-blue-500/10 py-2.5 pl-3.5 pr-10 text-sm font-semibold text-blue-300 shadow-sm transition-colors hover:border-blue-500/60 hover:bg-blue-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900">
+                                            <option value="large">Large</option>
+                                            <option value="medium">Medium</option>
+                                            <option value="small">Small</option>
+                                        </select>
+                                        <svg class="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2"
+                                            aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="m6 9 6 6 6-6"></path>
+                                        </svg>
+                                    </div>
                                 </div>
                             </div>
 
                             <div class="space-y-2">
                                 <div id="subtitle-preset-preview" aria-labelledby="subtitle-preview-label"
-                                    class="mx-auto flex h-28 w-full max-w-md items-end justify-center rounded-xl border border-slate-700 bg-gradient-to-br from-slate-800 to-slate-950 px-4 pb-4">
-                                    <span class="rounded-sm bg-black px-2 py-1 text-center text-base font-medium text-white">Your subtitle styling</span>
+                                    class="relative mx-auto flex h-28 w-full max-w-md items-end justify-center overflow-hidden rounded-xl border border-slate-700 bg-slate-900 px-4 pb-4">
+                                    <img src="/public/image.png" alt="" aria-hidden="true"
+                                        class="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-80" />
+                                    <div
+                                        class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent">
+                                    </div>
+                                    <span
+                                        class="relative z-10 rounded-sm bg-black px-2 py-1 text-center text-base font-medium text-white">
+                                        Subtitles will look like this.
+                                    </span>
                                 </div>
                             </div>
                         </div>
@@ -1094,7 +1242,8 @@
                                 <svg class="w-5 h-5 shrink-0 text-amber-300" aria-hidden="true" fill="none"
                                     stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                        d="M5 8h12v7a4 4 0 01-4 4H9a4 4 0 01-4-4V8zm12 1h1a3 3 0 010 6h-1M8 3v2m4-2v2M3 22h16"></path>
+                                        d="M5 8h12v7a4 4 0 01-4 4H9a4 4 0 01-4-4V8zm12 1h1a3 3 0 010 6h-1M8 3v2m4-2v2M3 22h16">
+                                    </path>
                                 </svg>
                                 Support me
                             </span>
@@ -1134,7 +1283,8 @@
                 </div>
 
                 <div id="help-page" aria-labelledby="help-title"
-                    class="page-view hidden flex-none max-w-6xl mx-auto w-full !pb-[calc(7rem+env(safe-area-inset-bottom))] md:!pb-12"></div>
+                    class="page-view hidden flex-none max-w-6xl mx-auto w-full !pb-[calc(7rem+env(safe-area-inset-bottom))] md:!pb-12">
+                </div>
 
                 <div id="licenses-credits-page" aria-labelledby="licenses-credits-title"
                     class="page-view hidden flex-none max-w-4xl mx-auto w-full min-h-[60vh] !pb-[calc(7rem+env(safe-area-inset-bottom))] md:!pb-8">
@@ -1184,24 +1334,27 @@
                         class="mt-6 bg-slate-800/40 border border-slate-700/50 p-6 rounded-2xl">
                         <h2 id="support-title" class="text-lg font-bold text-white mb-4">Theama</h2>
                         <div class="flex flex-col gap-3">
-                            <a href="https://github.com/manosfragakis05/Theama" target="_blank" rel="noopener noreferrer"
+                            <a href="https://github.com/manosfragakis05/Theama" target="_blank"
+                                rel="noopener noreferrer"
                                 aria-label="Source code and licenses on GitHub (opens in a new tab)"
                                 class="flex min-h-11 items-center justify-between gap-4 rounded-xl border border-slate-700/50 px-4 py-3 text-sm font-semibold text-blue-400 transition-colors hover:bg-slate-800/70 hover:text-blue-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
                                 <span>Source code and licenses</span>
-                                <svg class="w-4 h-4 shrink-0" aria-hidden="true" fill="none"
-                                    stroke="currentColor" viewBox="0 0 24 24">
+                                <svg class="w-4 h-4 shrink-0" aria-hidden="true" fill="none" stroke="currentColor"
+                                    viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M15 3h6v6m0-6L10 14M9 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-4"></path>
+                                        d="M15 3h6v6m0-6L10 14M9 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-4">
+                                    </path>
                                 </svg>
                             </a>
                             <a href="/privacy.html" target="_blank" rel="noopener noreferrer"
                                 aria-label="Privacy Policy (opens in a new tab)"
                                 class="flex min-h-11 items-center justify-between gap-4 rounded-xl border border-slate-700/50 px-4 py-3 text-sm font-semibold text-blue-400 transition-colors hover:bg-slate-800/70 hover:text-blue-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
                                 <span>Privacy Policy</span>
-                                <svg class="w-4 h-4 shrink-0" aria-hidden="true" fill="none"
-                                    stroke="currentColor" viewBox="0 0 24 24">
+                                <svg class="w-4 h-4 shrink-0" aria-hidden="true" fill="none" stroke="currentColor"
+                                    viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M15 3h6v6m0-6L10 14M9 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-4"></path>
+                                        d="M15 3h6v6m0-6L10 14M9 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-4">
+                                    </path>
                                 </svg>
                             </a>
                             <a href="mailto:support@theama.app"
@@ -1335,58 +1488,78 @@
             style="--picker-gradient-start: 10%; --picker-gradient-end: 90%;"
             class="pointer-events-none absolute inset-x-0 top-0 h-auto w-full [&:not([src])]:hidden">
 
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 relative z-10 bg-transparent pt-[25vh] md:pt-[35vh] pb-[max(5rem,env(safe-area-inset-bottom))]">
+        <div
+            class="max-w-7xl mx-auto px-4 sm:px-6 relative z-10 bg-transparent pt-[25vh] md:pt-[35vh] pb-[max(5rem,env(safe-area-inset-bottom))]">
             <div class="flex flex-col md:flex-row gap-8 md:gap-12 items-center md:items-start">
-                <div class="shrink-0 w-[60vw] sm:w-[220px] md:w-[260px] lg:w-[320px] aspect-[2/3] relative rounded-2xl overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.5)] border border-slate-700/50 bg-slate-800">
-                    <div class="absolute inset-0 flex flex-col items-center justify-center gap-3 text-slate-500" aria-hidden="true">
+                <div
+                    class="shrink-0 w-[60vw] sm:w-[220px] md:w-[260px] lg:w-[320px] aspect-[2/3] relative rounded-2xl overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.5)] border border-slate-700/50 bg-slate-800">
+                    <div class="absolute inset-0 flex flex-col items-center justify-center gap-3 text-slate-500"
+                        aria-hidden="true">
                         <svg class="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <rect x="3" y="3" width="18" height="18" rx="2" stroke-width="1.5"></rect>
                             <circle cx="8.5" cy="8.5" r="1.5" stroke-width="1.5"></circle>
-                            <path d="m21 15-5-5L5 21" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
+                            <path d="m21 15-5-5L5 21" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                            </path>
                         </svg>
                         <span class="text-sm">Poster</span>
                     </div>
-                    <img id="picker-poster" class="absolute inset-0 w-full h-full object-cover [&:not([src])]:hidden" alt="Poster">
+                    <img id="picker-poster" class="absolute inset-0 w-full h-full object-cover [&:not([src])]:hidden"
+                        alt="Poster">
                 </div>
 
                 <div class="flex-1 min-w-0 w-full mt-4 md:mt-0">
                     <div id="picker-title" class="flex min-w-0 flex-col gap-4 text-center text-white md:text-left">
-                        <span id="picker-series-title" class="block max-w-full text-xl font-bold leading-snug text-slate-100 [overflow-wrap:anywhere] md:text-2xl"></span>
+                        <span id="picker-series-title"
+                            class="block max-w-full text-xl font-bold leading-snug text-slate-100 [overflow-wrap:anywhere] md:text-2xl"></span>
                         <div id="picker-actions" role="group" aria-label="Playback and queue options"
                             class="flex min-w-0 flex-wrap items-center justify-center gap-3 md:justify-start">
-                            <button id="picker-play-btn" type="button" class="inline-flex min-h-12 flex-none items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-[15px] font-medium leading-5 tracking-normal text-slate-100 antialiased shadow-lg shadow-black/10 transition-colors hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 cursor-pointer sm:px-5">
+                            <button id="picker-play-btn" type="button"
+                                class="inline-flex min-h-12 flex-none items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-[15px] font-medium leading-5 tracking-normal text-slate-100 antialiased shadow-lg shadow-black/10 transition-colors hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 cursor-pointer sm:px-5">
                                 <span>Play</span>
                             </button>
-                            <button id="picker-shuffle-btn" type="button" class="inline-flex min-h-12 flex-none items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-[15px] font-medium leading-5 tracking-normal text-slate-100 antialiased shadow-lg shadow-black/10 transition-colors hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 cursor-pointer sm:px-5">
-                                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor">
+                            <button id="picker-shuffle-btn" type="button"
+                                class="inline-flex min-h-12 flex-none items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-[15px] font-medium leading-5 tracking-normal text-slate-100 antialiased shadow-lg shadow-black/10 transition-colors hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 cursor-pointer sm:px-5">
+                                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true" focusable="false"
+                                    fill="none" stroke="currentColor">
                                     <use href="#icon-shuffle"></use>
                                 </svg>
                                 <span>Shuffle</span>
                             </button>
-                            <button id="picker-queue-btn" type="button" title="Add Series to Queue" class="inline-flex min-h-12 flex-none items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-[15px] font-medium leading-5 tracking-normal text-slate-100 antialiased shadow-lg shadow-black/10 transition-colors hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 cursor-pointer sm:px-5">
-                                <svg class="w-4 h-4 shrink-0" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                            <button id="picker-queue-btn" type="button" title="Add Series to Queue"
+                                class="inline-flex min-h-12 flex-none items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-[15px] font-medium leading-5 tracking-normal text-slate-100 antialiased shadow-lg shadow-black/10 transition-colors hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 cursor-pointer sm:px-5">
+                                <svg class="w-4 h-4 shrink-0" aria-hidden="true" focusable="false" fill="none"
+                                    stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M12 4v16m8-8H4"></path>
                                 </svg>
                                 <span>Queue</span>
                             </button>
                         </div>
                     </div>
-                    <div class="mt-6 flex flex-wrap justify-center md:justify-start items-center gap-3 text-sm font-medium [&:not(:has(>span:not(.hidden)))]:hidden">
-                        <span id="picker-rating" class="hidden rounded-md border border-yellow-400/30 bg-slate-900/90 px-3 py-1 text-yellow-300 shadow-md shadow-black/30"></span>
-                        <span id="picker-year" class="hidden rounded-md border border-slate-700/50 bg-slate-800/80 px-3 py-1 text-slate-300"></span>
-                        <span id="picker-runtime" class="hidden rounded-md border border-slate-700/50 bg-slate-800/80 px-3 py-1 text-slate-300"></span>
+                    <div
+                        class="mt-6 flex flex-wrap justify-center md:justify-start items-center gap-3 text-sm font-medium [&:not(:has(>span:not(.hidden)))]:hidden">
+                        <span id="picker-rating"
+                            class="hidden rounded-md border border-yellow-400/30 bg-slate-900/90 px-3 py-1 text-yellow-300 shadow-md shadow-black/30"></span>
+                        <span id="picker-year"
+                            class="hidden rounded-md border border-slate-700/50 bg-slate-800/80 px-3 py-1 text-slate-300"></span>
+                        <span id="picker-runtime"
+                            class="hidden rounded-md border border-slate-700/50 bg-slate-800/80 px-3 py-1 text-slate-300"></span>
                     </div>
-                    <p id="picker-description" class="mt-6 text-center md:text-left text-slate-100 text-base md:text-lg leading-relaxed max-w-4xl">
+                    <p id="picker-description"
+                        class="mt-6 text-center md:text-left text-slate-100 text-base md:text-lg leading-relaxed max-w-4xl">
                         No description available.
                     </p>
-                    <p id="picker-cast" class="hidden mt-6 text-center md:text-left text-slate-100 text-base leading-relaxed max-w-4xl"></p>
+                    <p id="picker-cast"
+                        class="hidden mt-6 text-center md:text-left text-slate-100 text-base leading-relaxed max-w-4xl">
+                    </p>
                 </div>
             </div>
 
             <section class="mt-10 md:mt-12 border-t border-slate-700/50 pt-6" aria-label="Media files">
                 <div class="flex min-w-0 items-center gap-3 mb-5">
                     <div id="season-dropdown-container"
-                        class="relative flex min-w-0 max-w-[45%] shrink-0 items-center border-r border-slate-700 pr-3 pb-2 empty:hidden"></div>
+                        class="relative flex min-w-0 max-w-[45%] shrink-0 items-center border-r border-slate-700 pr-3 pb-2 empty:hidden">
+                    </div>
                     <div id="library-torrent-select" role="group" aria-label="Source"
                         class="hidden draggable-row flex min-w-0 flex-1 items-center gap-2 overflow-x-auto custom-scrollbar overscroll-x-contain pb-2 cursor-grab active:cursor-grabbing select-none">
                     </div>
@@ -1402,7 +1575,8 @@
 
     <!-- Clones a badge into #picker-source-details; set textContent and the color variables from JavaScript. -->
     <template id="picker-source-badge-template">
-        <span class="picker-source-badge inline-flex max-w-full items-center rounded-md border px-2.5 py-1 text-xs font-semibold leading-5 [overflow-wrap:anywhere]"
+        <span
+            class="picker-source-badge inline-flex max-w-full items-center rounded-md border px-2.5 py-1 text-xs font-semibold leading-5 [overflow-wrap:anywhere]"
             style="color: var(--badge-color, #cbd5e1); background-color: var(--badge-bg, #1e293b); border-color: var(--badge-border, #334155);"></span>
     </template>
 
@@ -1410,56 +1584,101 @@
         <section class="picker-episode-group col-span-full w-full min-w-0 select-none" aria-label="Episode group">
             <div class="mb-2 flex min-w-0 flex-wrap items-center justify-between gap-3">
                 <h3 class="picker-group-title min-w-0 text-lg font-bold text-slate-200">Episodes</h3>
-                <button type="button" class="picker-group-queue inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm font-medium text-slate-200 transition-colors hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
-                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 4v16m8-8H4" stroke-width="2" stroke-linecap="round"></path></svg>
+                <button type="button"
+                    class="picker-group-queue inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm font-medium text-slate-200 transition-colors hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+                        <path d="M12 4v16m8-8H4" stroke-width="2" stroke-linecap="round"></path>
+                    </svg>
                     Queue row
                 </button>
             </div>
-                    <div class="picker-episode-row draggable-row custom-scrollbar flex w-full min-w-0 items-start gap-4 overflow-x-auto overscroll-x-contain px-1 py-3 cursor-grab active:cursor-grabbing rounded-lg"
-                        tabindex="-1" role="list" aria-label="Files and episodes">
-                        <!-- Clone this card within its group row. Use data-artwork="poster" for portrait artwork. -->
-                        <article data-artwork="thumbnail" role="listitem"
-                            class="picker-episode-card group relative flex w-48 min-w-0 flex-none flex-col overflow-hidden rounded-xl border-2 border-slate-700/50 bg-slate-800/40 cursor-pointer transition-colors hover:border-blue-400 focus-within:border-blue-400 md:w-64 data-[artwork=poster]:w-40 md:data-[artwork=poster]:w-48">
-                    <div class="picker-episode-artwork relative aspect-video w-full shrink-0 overflow-hidden border-b border-slate-700 bg-slate-900 group-data-[artwork=poster]:aspect-[2/3]">
-                        <img loading="lazy" draggable="false" class="absolute inset-0 h-full w-full object-cover transition-opacity md:group-hover:opacity-60 md:group-focus-within:opacity-60" alt="">
-                        <span class="picker-episode-watched pointer-events-none absolute right-2 top-2 z-20 hidden h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg flex" role="img" aria-label="Watched" title="Watched">
-                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m5 12 4 4L19 6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            <div class="picker-episode-row draggable-row custom-scrollbar flex w-full min-w-0 items-start gap-4 overflow-x-auto overscroll-x-contain px-1 py-3 cursor-grab active:cursor-grabbing rounded-lg"
+                tabindex="-1" role="list" aria-label="Files and episodes">
+                <!-- Clone this card within its group row. Use data-artwork="poster" for portrait artwork. -->
+                <article data-artwork="thumbnail" role="listitem"
+                    class="picker-episode-card group relative flex w-48 min-w-0 flex-none flex-col overflow-hidden rounded-xl border-2 border-slate-700/50 bg-slate-800/40 cursor-pointer transition-colors hover:border-blue-400 focus-within:border-blue-400 md:w-64 data-[artwork=poster]:w-40 md:data-[artwork=poster]:w-48">
+                    <div
+                        class="picker-episode-artwork relative aspect-video w-full shrink-0 overflow-hidden border-b border-slate-700 bg-slate-900 group-data-[artwork=poster]:aspect-[2/3]">
+                        <img loading="lazy" draggable="false"
+                            class="absolute inset-0 h-full w-full object-cover transition-opacity md:group-hover:opacity-60 md:group-focus-within:opacity-60"
+                            alt="">
+                        <span
+                            class="picker-episode-watched pointer-events-none absolute right-2 top-2 z-20 hidden h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg flex"
+                            role="img" aria-label="Watched" title="Watched">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                aria-hidden="true">
+                                <path d="m5 12 4 4L19 6" stroke-width="3" stroke-linecap="round"
+                                    stroke-linejoin="round" />
+                            </svg>
                         </span>
-                        <div class="absolute inset-0 z-10 hidden items-center justify-center gap-3 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 md:flex">
-                            <button type="button" data-action="download" class="flex h-10 w-10 items-center justify-center rounded-full border border-slate-600 bg-slate-800/90 text-white shadow-xl transition-colors hover:bg-slate-700" title="Download to Device">
-                                <svg class="h-[22px] w-[22px]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                        <div
+                            class="absolute inset-0 z-10 hidden items-center justify-center gap-3 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 md:flex">
+                            <button type="button" data-action="download"
+                                class="flex h-10 w-10 items-center justify-center rounded-full border border-slate-600 bg-slate-800/90 text-white shadow-xl transition-colors hover:bg-slate-700"
+                                title="Download to Device">
+                                <svg class="h-[22px] w-[22px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                                </svg>
                             </button>
-                            <button type="button" data-action="queue" class="flex h-10 w-10 items-center justify-center rounded-full border border-slate-600 bg-slate-800/90 text-white shadow-xl transition-colors hover:bg-slate-700" title="Add to Queue">
-                                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
+                            <button type="button" data-action="queue"
+                                class="flex h-10 w-10 items-center justify-center rounded-full border border-slate-600 bg-slate-800/90 text-white shadow-xl transition-colors hover:bg-slate-700"
+                                title="Add to Queue">
+                                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M12 4v16m8-8H4" />
+                                </svg>
                             </button>
                         </div>
-                        <div class="picker-episode-size pointer-events-none absolute bottom-2 right-2 rounded bg-black/80 px-2 py-1 text-xs font-bold text-white"></div>
+                        <div
+                            class="picker-episode-size pointer-events-none absolute bottom-2 right-2 rounded bg-black/80 px-2 py-1 text-xs font-bold text-white">
+                        </div>
                     </div>
                     <div class="pointer-events-none flex min-w-0 flex-1 flex-col gap-2 p-3">
-                        <div class="picker-episode-progress mb-1 hidden h-1 w-full overflow-hidden rounded-full bg-slate-700" role="progressbar" aria-label="Playback progress" aria-valuemin="0" aria-valuemax="100">
+                        <div class="picker-episode-progress mb-1 hidden h-1 w-full overflow-hidden rounded-full bg-slate-700"
+                            role="progressbar" aria-label="Playback progress" aria-valuemin="0" aria-valuemax="100">
                             <div class="picker-episode-progress-fill h-full bg-blue-500"></div>
                         </div>
                         <div class="flex flex-wrap items-center gap-1.5">
-                            <span class="picker-episode-badge max-w-full rounded px-2 py-0.5 text-xs font-bold text-white break-words"></span>
-                            <span class="picker-episode-extended hidden max-w-full rounded bg-rose-600 px-2 py-0.5 text-xs font-bold text-white">Extended</span>
+                            <span
+                                class="picker-episode-badge max-w-full rounded px-2 py-0.5 text-xs font-bold text-white break-words"></span>
+                            <span
+                                class="picker-episode-extended hidden max-w-full rounded bg-rose-600 px-2 py-0.5 text-xs font-bold text-white">Extended</span>
                         </div>
-                        <p class="picker-episode-title min-h-10 line-clamp-2 text-sm font-medium leading-5 text-slate-300 group-hover:text-white"></p>
+                        <p
+                            class="picker-episode-title min-h-10 line-clamp-2 text-sm font-medium leading-5 text-slate-300 group-hover:text-white">
+                        </p>
                     </div>
                     <div class="flex shrink-0 items-center justify-end border-t border-slate-700/50 px-1 md:hidden">
-                        <button type="button" class="picker-episode-options flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-700/40 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400" aria-label="Episode options" aria-expanded="false">
-                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                        <button type="button"
+                            class="picker-episode-options flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-700/40 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+                            aria-label="Episode options" aria-expanded="false">
+                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"
+                                focusable="false">
                                 <circle cx="12" cy="5" r="1.75"></circle>
                                 <circle cx="12" cy="12" r="1.75"></circle>
                                 <circle cx="12" cy="19" r="1.75"></circle>
                             </svg>
                         </button>
-                        <div popover="auto" class="picker-episode-menu fixed inset-auto m-0 w-48 rounded-xl border border-slate-700 bg-slate-900 p-1.5 text-slate-200 shadow-xl md:!hidden" role="group" aria-label="Episode actions">
-                            <button type="button" data-action="download" class="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
-                                <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                        <div popover="auto"
+                            class="picker-episode-menu fixed inset-auto m-0 w-48 rounded-xl border border-slate-700 bg-slate-900 p-1.5 text-slate-200 shadow-xl md:!hidden"
+                            role="group" aria-label="Episode actions">
+                            <button type="button" data-action="download"
+                                class="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
+                                <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                    aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                                </svg>
                                 Download
                             </button>
-                            <button type="button" data-action="queue" class="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
-                                <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
+                            <button type="button" data-action="queue"
+                                class="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
+                                <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                    aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M12 4v16m8-8H4" />
+                                </svg>
                                 Queue episode
                             </button>
                         </div>
@@ -1614,12 +1833,14 @@
                 aria-labelledby="detail-anilist-related-heading" aria-busy="false">
                 <div class="flex flex-wrap items-center justify-between gap-3 mb-2">
                     <h2 id="detail-anilist-related-heading" class="text-lg font-bold text-slate-200">Related</h2>
-                    <a class="anilist-media-link text-xs font-medium text-blue-400 hover:text-blue-300"
-                        target="_blank" rel="noopener noreferrer">View on AniList &rarr;</a>
+                    <a class="anilist-media-link text-xs font-medium text-blue-400 hover:text-blue-300" target="_blank"
+                        rel="noopener noreferrer">View on AniList &rarr;</a>
                 </div>
                 <p class="text-xs text-slate-500 mb-3">Prequels, sequels, movies, and related anime</p>
                 <p role="status" class="text-sm text-slate-400"></p>
-                <button type="button" class="anilist-media-retry hidden mt-3 rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-blue-400 hover:bg-slate-700">Try again</button>
+                <button type="button"
+                    class="anilist-media-retry hidden mt-3 rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-blue-400 hover:bg-slate-700">Try
+                    again</button>
                 <div class="anilist-media-track draggable-row custom-scrollbar flex gap-4 overflow-x-auto overscroll-x-contain py-4 px-1 w-full"
                     tabindex="0" aria-label="Related anime"></div>
             </section>
@@ -1627,13 +1848,16 @@
             <section id="detail-anilist-recommendations" class="hidden mt-10 w-full min-w-0 text-left"
                 aria-labelledby="detail-anilist-recommendations-heading" aria-busy="false">
                 <div class="flex flex-wrap items-center justify-between gap-3 mb-2">
-                    <h2 id="detail-anilist-recommendations-heading" class="text-lg font-bold text-slate-200">Recommendations</h2>
-                    <a class="anilist-media-link text-xs font-medium text-blue-400 hover:text-blue-300"
-                        target="_blank" rel="noopener noreferrer">View on AniList &rarr;</a>
+                    <h2 id="detail-anilist-recommendations-heading" class="text-lg font-bold text-slate-200">
+                        Recommendations</h2>
+                    <a class="anilist-media-link text-xs font-medium text-blue-400 hover:text-blue-300" target="_blank"
+                        rel="noopener noreferrer">View on AniList &rarr;</a>
                 </div>
                 <p class="text-xs text-slate-500 mb-3">Recommended by the AniList community</p>
                 <p role="status" class="text-sm text-slate-400"></p>
-                <button type="button" class="anilist-media-retry hidden mt-3 rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-blue-400 hover:bg-slate-700">Try again</button>
+                <button type="button"
+                    class="anilist-media-retry hidden mt-3 rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-blue-400 hover:bg-slate-700">Try
+                    again</button>
                 <div class="anilist-media-track draggable-row custom-scrollbar flex gap-4 overflow-x-auto overscroll-x-contain py-4 px-1 w-full"
                     tabindex="0" aria-label="AniList recommendations"></div>
             </section>
@@ -1659,29 +1883,44 @@
     </div>
 
     <template id="home-hero-message-template">
-        <div class="flex [min-height:inherit] flex-col items-start justify-center gap-3 bg-gradient-to-bl from-slate-700 to-slate-900 p-8 text-slate-300" role="status">
+        <div class="flex [min-height:inherit] flex-col items-start justify-center gap-3 bg-gradient-to-bl from-slate-700 to-slate-900 p-8 text-slate-300"
+            role="status">
             <span class="text-[11px] font-extrabold uppercase tracking-[.2em] text-blue-200">Trending this week</span>
             <p class="home-hero-message-text"></p>
-            <button type="button" class="home-hero-retry hidden min-h-11 rounded-xl bg-blue-600 px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-blue-500">Try again</button>
+            <button type="button"
+                class="home-hero-retry hidden min-h-11 rounded-xl bg-blue-600 px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-blue-500">Try
+                again</button>
         </div>
     </template>
 
     <template id="home-hero-carousel-template">
         <div class="[min-height:inherit]">
-            <div id="home-hero-viewport" class="home-hero-viewport [min-height:inherit] overflow-hidden touch-pan-y focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-blue-400"
+            <div id="home-hero-viewport"
+                class="home-hero-viewport [min-height:inherit] overflow-hidden touch-pan-y focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-blue-400"
                 tabindex="0" aria-label="Trending titles. Use left and right arrow keys to change slides.">
-                <div class="home-hero-track flex [min-height:inherit] transition-transform duration-[450ms] ease-[cubic-bezier(.22,.61,.36,1)] motion-reduce:transition-none"></div>
+                <div
+                    class="home-hero-track flex [min-height:inherit] transition-transform duration-[450ms] ease-[cubic-bezier(.22,.61,.36,1)] motion-reduce:transition-none">
+                </div>
             </div>
-            <div class="home-hero-controls absolute inset-x-[clamp(1rem,4vw,4rem)] bottom-5 z-20 flex items-center justify-between gap-2 border-t border-white/10 pt-3">
+            <div
+                class="home-hero-controls absolute inset-x-[clamp(1rem,4vw,4rem)] bottom-5 z-20 flex items-center justify-between gap-2 border-t border-white/10 pt-3">
                 <div class="home-hero-dots flex items-center" role="group" aria-label="Choose a featured title"></div>
                 <div class="flex items-center gap-2">
-                    <button type="button" class="home-hero-previous grid h-11 w-9 place-items-center rounded-xl border border-white/20 bg-slate-900/50 text-slate-100 transition-colors hover:bg-white/20"
+                    <button type="button"
+                        class="home-hero-previous grid h-11 w-9 place-items-center rounded-xl border border-white/20 bg-slate-900/50 text-slate-100 transition-colors hover:bg-white/20"
                         aria-label="Previous title" aria-controls="home-hero-viewport">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M15 18l-6-6 6-6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            aria-hidden="true">
+                            <path d="M15 18l-6-6 6-6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
                     </button>
-                    <button type="button" class="home-hero-next grid h-11 w-9 place-items-center rounded-xl border border-white/20 bg-slate-900/50 text-slate-100 transition-colors hover:bg-white/20"
+                    <button type="button"
+                        class="home-hero-next grid h-11 w-9 place-items-center rounded-xl border border-white/20 bg-slate-900/50 text-slate-100 transition-colors hover:bg-white/20"
                         aria-label="Next title" aria-controls="home-hero-viewport">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            aria-hidden="true">
+                            <path d="M9 6l6 6-6 6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
                     </button>
                 </div>
             </div>
@@ -1689,54 +1928,87 @@
     </template>
 
     <template id="home-hero-slide-template">
-        <article class="home-hero-slide relative flex flex-none basis-full [min-height:inherit] min-w-0 items-end overflow-hidden bg-gradient-to-bl from-slate-700 to-slate-900" role="group" aria-roledescription="slide">
+        <article
+            class="home-hero-slide relative flex flex-none basis-full [min-height:inherit] min-w-0 items-end overflow-hidden bg-gradient-to-bl from-slate-700 to-slate-900"
+            role="group" aria-roledescription="slide">
             <picture class="pointer-events-none absolute inset-0">
                 <source media="(max-width: 767px)" sizes="100vw">
-                <img class="pointer-events-none absolute inset-0 h-full w-full object-cover object-top md:object-[center_25%] [-webkit-user-drag:none]" alt="" draggable="false" decoding="async">
+                <img class="pointer-events-none absolute inset-0 h-full w-full object-cover object-top md:object-[center_25%] [-webkit-user-drag:none]"
+                    alt="" draggable="false" decoding="async">
             </picture>
-            <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/80 to-slate-950/10 md:bg-gradient-to-r md:from-slate-950/80 md:via-slate-950/20 md:to-transparent"></div>
-            <div class="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-slate-950/60 via-slate-950/10 to-transparent md:block"></div>
+            <div
+                class="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/80 to-slate-950/10 md:bg-gradient-to-r md:from-slate-950/80 md:via-slate-950/20 md:to-transparent">
+            </div>
+            <div
+                class="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-slate-950/60 via-slate-950/10 to-transparent md:block">
+            </div>
             <div class="pointer-events-none relative z-10 w-full max-w-3xl p-[clamp(1.5rem,4vw,4rem)] pb-28">
-                <span class="mb-4 block text-[11px] font-extrabold uppercase tracking-[.2em] text-blue-200 md:mb-6">Trending this week</span>
+                <span
+                    class="mb-4 block text-[11px] font-extrabold uppercase tracking-[.2em] text-blue-200 md:mb-6">Trending
+                    this week</span>
                 <div class="mb-3.5 flex flex-wrap items-center gap-4 text-[13px] font-semibold text-slate-300">
-                    <span class="home-hero-type rounded-md border border-white/25 px-2 py-1 text-[11px] uppercase tracking-wider text-slate-50"></span>
+                    <span
+                        class="home-hero-type rounded-md border border-white/25 px-2 py-1 text-[11px] uppercase tracking-wider text-slate-50"></span>
                     <span class="home-hero-year"></span>
                     <span class="home-hero-rating text-amber-300"></span>
                 </div>
-                <h1 class="home-hero-title mb-4 text-balance text-[clamp(2rem,4.5vw,4rem)] font-extrabold leading-[1.08] tracking-[-.035em] text-white [overflow-wrap:anywhere] [text-shadow:0_2px_24px_rgb(0_0_0_/_30%)]"></h1>
-                <p class="home-hero-overview line-clamp-3 max-w-[35rem] text-sm leading-relaxed text-slate-300 md:text-[15px]"></p>
-                <span class="home-hero-cta mt-6 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-slate-950" aria-hidden="true">
+                <h1
+                    class="home-hero-title mb-4 text-balance text-[clamp(2rem,4.5vw,4rem)] font-extrabold leading-[1.08] tracking-[-.035em] text-white [overflow-wrap:anywhere] [text-shadow:0_2px_24px_rgb(0_0_0_/_30%)]">
+                </h1>
+                <p
+                    class="home-hero-overview line-clamp-3 max-w-[35rem] text-sm leading-relaxed text-slate-300 md:text-[15px]">
+                </p>
+                <span
+                    class="home-hero-cta mt-6 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-slate-950"
+                    aria-hidden="true">
                     Explore title
-                    <svg class="h-4 w-4 -rotate-90" fill="none" stroke="currentColor"><use href="#icon-arrow"></use></svg>
+                    <svg class="h-4 w-4 -rotate-90" fill="none" stroke="currentColor">
+                        <use href="#icon-arrow"></use>
+                    </svg>
                 </span>
             </div>
-            <button type="button" class="home-hero-details absolute inset-0 z-10 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-blue-400"></button>
+            <button type="button"
+                class="home-hero-details absolute inset-0 z-10 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-blue-400"></button>
         </article>
     </template>
 
     <template id="home-hero-dot-template">
         <button type="button" class="group grid h-11 w-5 place-items-center" aria-controls="home-hero-viewport">
-            <span class="h-1.5 w-1.5 rounded-full bg-white/40 transition-[width,background-color] duration-200 group-aria-[current=true]:w-4 group-aria-[current=true]:bg-blue-400 motion-reduce:transition-none" aria-hidden="true"></span>
+            <span
+                class="h-1.5 w-1.5 rounded-full bg-white/40 transition-[width,background-color] duration-200 group-aria-[current=true]:w-4 group-aria-[current=true]:bg-blue-400 motion-reduce:transition-none"
+                aria-hidden="true"></span>
         </button>
     </template>
 
     <template id="home-watch-card-template">
-        <article class="home-watch-card relative min-w-0 flex-[0_0_clamp(15rem,30vw,21rem)] overflow-hidden rounded-xl border border-slate-700 bg-slate-800 select-none" role="listitem">
-            <button type="button" class="home-watch-play block w-full text-left transition-colors hover:bg-slate-700/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400 disabled:cursor-wait">
+        <article
+            class="home-watch-card relative min-w-0 flex-[0_0_clamp(15rem,30vw,21rem)] overflow-hidden rounded-xl border border-slate-700 bg-slate-800 select-none"
+            role="listitem">
+            <button type="button"
+                class="home-watch-play block w-full text-left transition-colors hover:bg-slate-700/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400 disabled:cursor-wait">
                 <span class="relative grid aspect-video place-items-center bg-slate-900">
                     <span class="p-4 text-[13px] text-slate-400">No artwork available</span>
-                    <img class="home-watch-image absolute inset-0 h-full w-full object-cover [-webkit-user-drag:none]" loading="lazy" decoding="async" draggable="false" alt="">
-                    <span class="home-watch-badge absolute bottom-3 right-3 hidden rounded-md bg-slate-900/90 px-2 py-1 text-xs font-semibold text-emerald-300">Watched</span>
+                    <img class="home-watch-image absolute inset-0 h-full w-full object-cover [-webkit-user-drag:none]"
+                        loading="lazy" decoding="async" draggable="false" alt="">
+                    <span
+                        class="home-watch-badge absolute bottom-3 right-3 hidden rounded-md bg-slate-900/90 px-2 py-1 text-xs font-semibold text-emerald-300">Watched</span>
                 </span>
                 <span class="block p-3.5 pt-2">
                     <span class="home-watch-title block truncate font-semibold leading-tight"></span>
-                    <span class="home-watch-description mt-0.5 block truncate text-[13px] leading-tight text-slate-400"></span>
-                    <progress class="home-watch-progress mb-2 mt-2.5 block h-1 w-full overflow-hidden rounded-full border-0 bg-slate-700 appearance-none accent-blue-500 [&::-webkit-progress-bar]:bg-slate-700 [&::-webkit-progress-value]:bg-blue-500 [&::-moz-progress-bar]:bg-blue-500" max="100" value="0"></progress>
+                    <span
+                        class="home-watch-description mt-0.5 block truncate text-[13px] leading-tight text-slate-400"></span>
+                    <progress
+                        class="home-watch-progress mb-2 mt-2.5 block h-1 w-full overflow-hidden rounded-full border-0 bg-slate-700 appearance-none accent-blue-500 [&::-webkit-progress-bar]:bg-slate-700 [&::-webkit-progress-value]:bg-blue-500 [&::-moz-progress-bar]:bg-blue-500"
+                        max="100" value="0"></progress>
                     <span class="home-watch-status block text-[13px] text-slate-400"></span>
                 </span>
             </button>
-            <button type="button" class="home-watch-hide absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-slate-900/80 text-slate-300 transition-colors hover:bg-slate-700 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400" title="Hide from Recently watched">
-                <svg class="h-4 w-4" fill="none" stroke="currentColor" aria-hidden="true"><use href="#icon-close"></use></svg>
+            <button type="button"
+                class="home-watch-hide absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-slate-900/80 text-slate-300 transition-colors hover:bg-slate-700 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+                title="Hide from Recently watched">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" aria-hidden="true">
+                    <use href="#icon-close"></use>
+                </svg>
             </button>
         </article>
     </template>
@@ -1828,22 +2100,27 @@
         </div>
     </template>
 
-    <dialog id="profile-picture-dialog" class="avatar-dialog" aria-labelledby="profile-picture-heading" aria-describedby="profile-picture-description" aria-busy="false">
+    <dialog id="profile-picture-dialog" class="avatar-dialog" aria-labelledby="profile-picture-heading"
+        aria-describedby="profile-picture-description" aria-busy="false">
         <div class="avatar-dialog-header">
             <div>
                 <h2 id="profile-picture-heading">Profile picture</h2>
                 <p id="profile-picture-description">Choose a photo and make it your own.</p>
             </div>
-            <button id="profile-picture-close" type="button" class="avatar-icon-button" aria-label="Close picture editor">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" aria-hidden="true"><use href="#icon-close"></use></svg>
+            <button id="profile-picture-close" type="button" class="avatar-icon-button"
+                aria-label="Close picture editor">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" aria-hidden="true">
+                    <use href="#icon-close"></use>
+                </svg>
             </button>
         </div>
         <div class="avatar-editor">
             <div id="profile-picture-preview" class="avatar-preview" aria-hidden="true"></div>
-            <canvas id="profile-picture-canvas" class="avatar-preview avatar-crop-canvas" width="256" height="256" tabindex="0"
-                aria-label="Photo crop. Drag to reposition, or use arrow keys." hidden></canvas>
+            <canvas id="profile-picture-canvas" class="avatar-preview avatar-crop-canvas" width="256" height="256"
+                tabindex="0" aria-label="Photo crop. Drag to reposition, or use arrow keys." hidden></canvas>
             <div id="profile-picture-controls" class="avatar-crop-controls" hidden>
-                <label for="profile-picture-zoom"><span>Zoom</span><span class="avatar-crop-hint">Drag the photo to reposition</span></label>
+                <label for="profile-picture-zoom"><span>Zoom</span><span class="avatar-crop-hint">Drag the photo to
+                        reposition</span></label>
                 <input id="profile-picture-zoom" type="range" min="1" max="3" step="0.01" value="1">
             </div>
             <input id="profile-picture-file" type="file" accept="image/*" hidden>
@@ -1853,7 +2130,8 @@
         <p id="profile-picture-status" class="avatar-editor-status" role="status" aria-live="polite"></p>
         <div class="avatar-dialog-actions">
             <button id="profile-picture-remove" type="button" class="avatar-remove-button" hidden>Remove photo</button>
-            <button id="profile-picture-save" type="button" class="profile-button profile-button-primary" disabled>Save picture</button>
+            <button id="profile-picture-save" type="button" class="profile-button profile-button-primary" disabled>Save
+                picture</button>
         </div>
     </dialog>
 
@@ -2034,7 +2312,8 @@
     </template>
 
     <template id="library-card-template">
-        <div class="library-card relative flex-col cursor-pointer transition-transform hover:scale-105 select-none group">
+        <div
+            class="library-card relative flex-col cursor-pointer transition-transform hover:scale-105 select-none group">
             <div
                 class="relative w-full aspect-[2/3] bg-slate-800 rounded-lg shadow-lg overflow-hidden border border-slate-700/50">
                 <img class="library-poster absolute inset-0 w-full h-full object-cover hidden" loading="lazy"
@@ -2045,7 +2324,8 @@
                 <button type="button" data-action="add-library" title="Add to library" aria-label="Add to library"
                     class="hidden absolute top-2 left-2 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/65 text-white shadow-lg backdrop-blur-sm transition hover:bg-blue-600 disabled:opacity-70">
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 5v14m-7-7h14"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 5v14m-7-7h14">
+                        </path>
                     </svg>
                 </button>
                 <div

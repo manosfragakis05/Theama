@@ -731,6 +731,7 @@ class CoreEngine {
         this.video = videoElement;
 
         this.textTracks = {};
+        this.selectedSubtitleTrack = this.subtitleTracks?.[0]?.track_number ?? null;
         if (this.subtitleTracks && this.subtitleTracks.length > 0) {
             this.subtitleTracks.forEach((track, index) => {
 
@@ -740,7 +741,10 @@ class CoreEngine {
                     : track.language;
 
                 const t = this.video.addTextTrack("subtitles", trackLabel, track.language);
-                t.mode = (index === 0) ? "showing" : "hidden";
+                // Subtitle text is rendered by Theama's DOM overlay instead of the
+                // browser's native cue renderer. A hidden TextTrack still updates
+                // activeCues, but does not paint an unstyleable native caption.
+                t.mode = "hidden";
 
                 this.textTracks[track.track_number] = {
                     htmlTrack: t,
@@ -1616,15 +1620,23 @@ class CoreEngine {
     switchSubtitleTrack(trackNumber) {
         if (!this.textTracks) return;
 
-        // Pass 0 to turn subtitles off completely!
+        this.selectedSubtitleTrack = this.textTracks[trackNumber]
+            ? Number(trackNumber)
+            : null;
+
+        // Keep every browser TextTrack hidden. The selected track is read by the
+        // custom subtitle overlay through its activeCues collection.
         for (let id in this.textTracks) {
-            if (Number(id) === Number(trackNumber)) {
-                this.textTracks[id].htmlTrack.mode = "showing";
+            this.textTracks[id].htmlTrack.mode = "hidden";
+            if (Number(id) === this.selectedSubtitleTrack) {
                 this.log(`Subtitles switched to track ${id}`);
-            } else {
-                this.textTracks[id].htmlTrack.mode = "hidden";
             }
         }
+    }
+
+    getActiveSubtitleCues() {
+        const track = this.textTracks?.[this.selectedSubtitleTrack]?.htmlTrack;
+        return Array.from(track?.activeCues || [], cue => cue.text);
     }
 
     _waitForBuffer(buffer, action) {
@@ -1936,6 +1948,7 @@ export class MKVPlayer {
 
     getSubtitleTracks() { return this.engine ? this.engine.subtitleTracks : []; }
     setSubtitleTrack(trackNumber) { if (this.engine) this.engine.switchSubtitleTrack(trackNumber); }
+    getActiveSubtitleCues() { return this.engine?.getActiveSubtitleCues() || []; }
 
 
     async destroy() {

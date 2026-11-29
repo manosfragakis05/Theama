@@ -5,7 +5,9 @@ import { upsertWatchProgress } from '../user-data/watch-history.js';
 
 import { stopQueuePlayback } from './playlist.js';
 import { openExternalPlayer } from './external-players.js';
-import { getSubtitlePreset } from '../utils/subs-presets.js';
+
+import { getSubtitlePreset, getSubtitleSize, SUBTITLE_PRESETS } from '../utils/subs-presets.js';
+const STORAGE_KEY = 'theama:subtitle-preset';
 
 export let art = null;
 let playbackGeneration = 0;
@@ -164,9 +166,8 @@ export async function startPlayer(url, name, localFileObject = null, media, play
     const video = playerArt.video;
 
     const subsPreset = getSubtitlePreset();
+    mountSubtitleOverlay(playerArt, subsPreset);
 
-    applySubtitleCueStyle(subsPreset);
-    
     // ======================
     // RESTORE POSITION 
     //=======================
@@ -441,6 +442,19 @@ export async function startPlayer(url, name, localFileObject = null, media, play
                                 return item.html;
                             }
                         });
+                        playerArt.setting.add({
+                            html: 'Subtitle Style',
+                            tooltip: subsPreset?.name || 'Default',
+                            selector: SUBTITLE_PRESETS.map((preset) => ({
+                                html: preset.name,
+                                default: preset.name === subsPreset?.name,
+                                preset,
+                            })),
+                            onSelect(item) {
+                                saveAndBroadcastPreset(item.preset);
+                                return item.html;
+                            },
+                        });
                     }
                 } else {
                     if (gearBtn) gearBtn.style.display = 'none';
@@ -489,21 +503,89 @@ export function stopPlayback({ notify = true } = {}) {
     return generation;
 }
 
-function applySubtitleCueStyle(preset) {
-    let style = document.getElementById('subtitle-cue-style');
+function mountSubtitleOverlay(playerArt, initialPreset) {
+    const player = playerArt.template.$player;
+    const overlay = document.createElement('div');
+    overlay.className = 'theama-subtitle-overlay';
+    overlay.setAttribute('aria-hidden', 'true');
+    overlay.hidden = true;
+    player.append(overlay);
 
-    if (!style) {
-        style = document.createElement('style');
-        style.id = 'subtitle-cue-style';
-        document.head.append(style);
-    }
+    const size = getSubtitleSize();
+    if(size) overlay.style.setProperty('--theama-subtitle-size', size);
 
-    style.textContent = `
-        .art-video::cue {
-            color: ${preset.textColor};
-            background: ${preset.backgroundColor};
+    let previousText = '';
+
+    const applyPreset = (preset) => {
+        if (!preset || !overlay) return;
+
+        overlay.style.setProperty('--theama-subtitle-color', preset.textColor || '#f5f5f5');
+        overlay.style.setProperty(
+            '--theama-subtitle-background',
+            preset.backgroundColor || 'transparent'
+        );
+
+        if (preset.outlineColor && preset.outlineWidth) {
+            overlay.style.setProperty(
+                '--theama-subtitle-outline',
+                `${preset.outlineWidth} ${preset.outlineColor}`
+            );
+            overlay.style.setProperty('--theama-subtitle-paint-order', 'stroke fill');
+        } else {
+            overlay.style.setProperty('--theama-subtitle-outline', '0px transparent');
+            overlay.style.setProperty('--theama-subtitle-paint-order', 'normal');
         }
-    `;
+
+        overlay.style.setProperty('--theama-subtitle-shadow', preset.textShadow || 'none');
+    };
+
+    const render = () => {
+        const cues = playerArt.mkvEngine?.getActiveSubtitleCues?.() || [];
+        const text = cues
+            .map((cue) => String(cue).replace(/<[^>]*>/g, '').trim())
+            .filter(Boolean);
+        const nextText = text.join('\n\u0000');
+
+        if (nextText === previousText) return;
+        previousText = nextText;
+        overlay.hidden = text.length === 0;
+        overlay.replaceChildren(...text.map((cue) => {
+            const line = document.createElement('span');
+            line.className = 'theama-subtitle-line';
+            line.textContent = cue;
+            return line;
+        }));
+    };
+
+    const onPresetChange = (event) => applyPreset(event.detail);
+    const cleanup = () => {
+        playerArt.video.removeEventListener('timeupdate', render);
+        playerArt.video.removeEventListener('seeked', render);
+        playerArt.video.removeEventListener('ended', render);
+        playerArt.video.removeEventListener('emptied', render);
+        window.removeEventListener('theama:subtitle-preset-change', onPresetChange);
+        overlay.remove();
+    };
+
+    applyPreset(initialPreset);
+    playerArt.video.addEventListener('timeupdate', render);
+    playerArt.video.addEventListener('seeked', render);
+    playerArt.video.addEventListener('ended', render);
+    playerArt.video.addEventListener('emptied', render);
+    window.addEventListener('theama:subtitle-preset-change', onPresetChange);
+    playerArt.on('destroy', cleanup);
+}
+
+function saveAndBroadcastPreset(preset) {
+    if (!preset) return;
+    try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(preset));
+    } catch (_) {
+        // ignore storage quota / privacy mode errors
+    }
+    window.dispatchEvent(
+        new CustomEvent('theama:subtitle-preset-change', { detail: preset })
+    );
 }
 
 export function handlePlaybackFailure(reason) {
