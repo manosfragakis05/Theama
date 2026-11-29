@@ -6,7 +6,12 @@ import { upsertWatchProgress } from '../user-data/watch-history.js';
 import { stopQueuePlayback } from './playlist.js';
 import { openExternalPlayer } from './external-players.js';
 
-import { getSubtitlePreset, getSubtitleSize, SUBTITLE_PRESETS } from '../utils/subs-presets.js';
+import {
+    applySubtitleSizeToOverlay,
+    getSubtitlePreset,
+    getSubtitleSize,
+    SUBTITLE_PRESETS,
+} from '../utils/subs-presets.js';
 const STORAGE_KEY = 'theama:subtitle-preset';
 
 export let art = null;
@@ -511,8 +516,7 @@ function mountSubtitleOverlay(playerArt, initialPreset) {
     overlay.hidden = true;
     player.append(overlay);
 
-    const size = getSubtitleSize();
-    if(size) overlay.style.setProperty('--theama-subtitle-size', size);
+    applySubtitleSizeToOverlay(overlay, getSubtitleSize());
 
     let previousText = '';
 
@@ -558,12 +562,14 @@ function mountSubtitleOverlay(playerArt, initialPreset) {
     };
 
     const onPresetChange = (event) => applyPreset(event.detail);
+    const onSizeChange = (event) => applySubtitleSizeToOverlay(overlay, event.detail);
     const cleanup = () => {
         playerArt.video.removeEventListener('timeupdate', render);
         playerArt.video.removeEventListener('seeked', render);
         playerArt.video.removeEventListener('ended', render);
         playerArt.video.removeEventListener('emptied', render);
         window.removeEventListener('theama:subtitle-preset-change', onPresetChange);
+        window.removeEventListener('theama:subtitle-size-change', onSizeChange);
         overlay.remove();
     };
 
@@ -573,6 +579,7 @@ function mountSubtitleOverlay(playerArt, initialPreset) {
     playerArt.video.addEventListener('ended', render);
     playerArt.video.addEventListener('emptied', render);
     window.addEventListener('theama:subtitle-preset-change', onPresetChange);
+    window.addEventListener('theama:subtitle-size-change', onSizeChange);
     playerArt.on('destroy', cleanup);
 }
 

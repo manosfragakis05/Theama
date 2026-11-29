@@ -60,16 +60,16 @@ export const SUBTITLE_PRESETS = [
 
 const SUBTITLE_SIZES = {
     small: {
-        previewFontSize: '0.875rem', // 14px in settings preview
-        playerFontSize: 'clamp(0.85rem, 1.8vw, 1.35rem)',
+        previewFontSize: '0.875rem',
+        playerFontSize: 'clamp(0.85rem, 1.9cqw, 2.25rem)',
     },
     medium: {
-        previewFontSize: '1rem', // 16px (matches text-base)
-        playerFontSize: 'clamp(1rem, 2.25vw, 1.75rem)',
+        previewFontSize: '1rem',
+        playerFontSize: 'clamp(1rem, 2.4cqw, 3rem)',
     },
     large: {
-        previewFontSize: '1.25rem', // 20px in settings preview
-        playerFontSize: 'clamp(1.2rem, 2.8vw, 2.2rem)',
+        previewFontSize: '1.25rem',
+        playerFontSize: 'clamp(1.25rem, 3cqw, 3.75rem)',
     },
 };
 
@@ -179,7 +179,7 @@ function applySubtitleSizeToPreview(sizeKey) {
     }
 }
 
-function applySubtitleSizeToOverlay(overlayEl, sizeKey) {
+export function applySubtitleSizeToOverlay(overlayEl, sizeKey) {
     const config = SUBTITLE_SIZES[sizeKey] || SUBTITLE_SIZES.medium;
     if (overlayEl) {
         overlayEl.style.setProperty('--theama-subtitle-size', config.playerFontSize);

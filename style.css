@@ -345,8 +345,12 @@
     text-align: center;
 }
 
+.art-video-player {
+  container-type: inline-size;
+}
+
 .art-video-player .theama-subtitle-overlay[hidden] {
-    display: none;
+  display: none;
 }
 
 .art-video-player .theama-subtitle-line {
@@ -355,7 +359,7 @@
   border-radius: .15em;
   color: var(--theama-subtitle-color, #f5f5f5);
   background: var(--theama-subtitle-background, #111827);
-  font-size: var(--theama-subtitle-size, clamp(1rem, 2.25vw, 1.75rem));
+  font-size: var(--theama-subtitle-size, clamp(1rem, 2.4cqw, 3rem)) !important;
   font-weight: 600;
   line-height: 1.35;
   white-space: pre-line;
