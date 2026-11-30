@@ -1,5 +1,5 @@
 import { MKVPlayer, detectContainer } from '../engine/mkv_lib.js';
-import { appState, smartFetch, showToast } from '../services/config.js';
+import { appState, smartFetch, showToast, showToastWithButton } from '../services/config.js';
 import { getCurrentUserSettings } from '../user-data/user-settings.js';
 import { upsertWatchProgress } from '../user-data/watch-history.js';
 
@@ -12,6 +12,9 @@ import {
     getSubtitleSize,
     SUBTITLE_PRESETS,
 } from '../utils/subs-presets.js';
+import { selectFirstSource } from '../utils/auto-stream.js';
+import { showStreamPicker, submitStreamSource } from '../user-addons/scraper-renderer.js';
+import { loadAllAddonsParallel } from '../user-addons/scrapers.js';
 const STORAGE_KEY = 'theama:subtitle-preset';
 
 export let art = null;
@@ -30,6 +33,8 @@ export async function startPlayer(url, name, localFileObject = null, media, play
     const generation = playbackGeneration;
     const isCurrentPlayback = () => generation === playbackGeneration && (!playback || playback.isCurrent());
 
+    console.log(media);
+
     const defaultPlayer = getCurrentUserSettings().user_preferences.defaultPlayer || 'Internal';
     if (defaultPlayer !== 'Internal') {
         openExternalPlayer(url, name, localFileObject, defaultPlayer);
@@ -47,6 +52,11 @@ export async function startPlayer(url, name, localFileObject = null, media, play
     if (wrapper) wrapper.classList.remove('hidden');
     document.getElementById('full-detail-view')?.classList.add('hidden', 'translate-y-full');
 
+
+    //======================
+    // CONTAINER DETECTION
+    //======================
+
     let container = await detectContainer(url);
     if (!isCurrentPlayback()) return;
     if (!container && !localFileObject) {
@@ -61,13 +71,15 @@ export async function startPlayer(url, name, localFileObject = null, media, play
             }
         } catch (_) {
             console.warn('Could not resolve the video container through the proxy.');
+            container = 'mkv';
         }
     }
-    if (!isCurrentPlayback()) return;
+
     const isMkv = container === 'mkv';
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
     const videoType = isMkv ? 'wasm_mkv' : 'auto';
+    if (!isCurrentPlayback()) return;
 
     // This app handles playback errors itself. Artplayer's retry would start
     // another MKV load after the current player has been torn down.
@@ -152,7 +164,7 @@ export async function startPlayer(url, name, localFileObject = null, media, play
                 } catch (error) {
                     if (isCurrent()) {
                         console.error("Engine Crash:", error);
-                        handlePlaybackFailure("Engine failed to decode this MKV.");
+                        handlePlaybackFailure("Engine failed to decode this MKV.", media);
                     }
                 } finally {
                     artInstance.mkvLoading = false;
@@ -283,12 +295,24 @@ export async function startPlayer(url, name, localFileObject = null, media, play
     playerArt.on('video:error', () => {
         if (art !== playerArt || generation !== playbackGeneration) return;
         console.log("❌ Player Error Detected!");
-        handlePlaybackFailure("Format not supported or link is dead.");
+        handlePlaybackFailure("Addon returned dead link.", media);
     });
 
     // 1. HIDE THE NATIVE GEAR ICON IMMEDIATELY ON BOOT
     playerArt.on('ready', () => {
         syncPlayerButtons();
+
+        const demoClick = async () => {
+            const duration = Number.isFinite(media?.duration) && media.duration > 0
+                ? media.duration : 140;
+            await catchDemoVideo(media, duration);
+        }
+
+        // Detect demo videos and show a re-add option
+        if (!isMkv && playerArt.duration < 150) {
+            showToastWithButton("Demo video detected.", "Re-add source?", demoClick);
+        }
+
         // Target the actual gear button on the bottom control bar
         const gearBtn = playerArt.template.$bottom.querySelector('.art-control-setting');
         if (gearBtn) gearBtn.style.display = 'none';
@@ -508,6 +532,25 @@ export function stopPlayback({ notify = true } = {}) {
     return generation;
 }
 
+function handlePlaybackFailure(reason, media) {
+    if (!art) return;
+    const failedPlayback = queuePlayback;
+    stopPlayback({ notify: false });
+
+    if (failedPlayback) failedPlayback.onStatus('failed', reason);
+    else showToast(`Playback Failed: ${reason}`, 'error');
+
+    console.log(media);
+    const demoClick = async () => {
+        const duration = Number.isFinite(media?.duration) && media.duration > 0
+            ? media.duration : 140;
+        await catchDemoVideo(media, duration);
+    }
+    showToastWithButton("Demo video detected.", "Re-add source?", demoClick);
+}
+//#endregion
+
+//#region Subtitles
 function mountSubtitleOverlay(playerArt, initialPreset) {
     const player = playerArt.template.$player;
     const overlay = document.createElement('div');
@@ -594,30 +637,48 @@ function saveAndBroadcastPreset(preset) {
         new CustomEvent('theama:subtitle-preset-change', { detail: preset })
     );
 }
+//#endregion
 
-export function handlePlaybackFailure(reason) {
-    if (!art) return;
-    const failedPlayback = queuePlayback;
-    stopPlayback({ notify: false });
-    if (failedPlayback) failedPlayback.onStatus('failed', reason);
-    else showToast(`Playback Failed: ${reason}`, 'error');
-}
+//#region Refetch Source
+// Detect demo-videos for uncached content
+async function catchDemoVideo(media, duration = 100) {
+    const preferences = getCurrentUserSettings().user_preferences;
+    const type = media.type || media.mediaType || media.media_type;
+    const selectedMedia = {
+        id: media.savedId || media.sourceMediaId || media.id || media.imdbId || media.tmdbId,
+        tmdbId: media.tmdbId ?? null,
+        title: type === 'movie' ? media.title : media.seriesTitle || media.title,
+        type,
+        year: media.year ?? null,
+        poster: media.poster || media.thumbnail || null,
+        baseUrl: media.baseUrl || null,
+        activeEpisode: media.activeEpisode ?? media.watchEpisodeNumber ?? media.episodeNumber ?? null,
+        activeSeason: media.activeSeason ?? media.seasonNumber ?? null,
+        imdbId: media.imdbId ?? null,
+        streamId: media.streamId || media.id || null
+    };
 
-export function playDirect() {
-    const url = document.getElementById('direct-input').value.trim();
-    if (!url) return alert("Please paste a link first!");
+    const ids = [media.streamId, media.imdbId, media.id, media.savedId, media.sourceMediaId]
+        .filter(value => value !== 'undefined' && value !== 'null');
 
-    if (url.startsWith("magnet:")) {
-        alert("❌ Error: You cannot play a Magnet link directly.\n\nMagnet links must be converted by TorBox/Real-Debrid first. Please log in to add this torrent.");
-        return;
+    const id = ids.find(value => typeof value === 'string' && value.startsWith('kitsu:'))
+        || ids.find(value => typeof value === 'string' && value.startsWith('tt'))
+        || ids.find(value => value != null && value !== '') || media.tmdbId;
+
+    const updatePicker = preferences.playFirstSource ? null : showStreamPicker(selectedMedia.title, [], selectedMedia);
+    const addonResults = await loadAllAddonsParallel(type, id, media.seasonNumber, media.episodeNumber, updatePicker);
+    
+    // Play immedietly
+    if (preferences.playFirstSource) {
+        // Auto play first source with "100" minutes duration since we dont 
+        const source = selectFirstSource(addonResults, preferences, duration);
+
+        if (source) {
+            await submitStreamSource(source, selectedMedia);
+        } else {
+            showToast('No source matches your automatic selection settings. Choose a source manually.', 'info');
+            showStreamPicker(selectedMedia.title, addonResults, selectedMedia);
+        }
     }
-
-    if (!url.startsWith("http://") && !url.startsWith("https://")) {
-        alert("❌ Error: Invalid Link.");
-        return;
-    }
-
-    document.getElementById('auth-screen').classList.add('hidden');
-    const cleanName = url.split('/').pop().split('?')[0] || "Direct Stream";
-    startPlayer(url, decodeURIComponent(cleanName));
 }
+//#endregion

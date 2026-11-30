@@ -65,6 +65,7 @@ function setupStaticEventListeners() {
         stop: () => stopPlayback({ notify: false }),
         onError: message => showToast(message, 'error')
     });
+
     initializeAvatarPicker();
     initializeProfileLayout({ onAniList: loadAniListWatchlists });
     initializeHelpPage();

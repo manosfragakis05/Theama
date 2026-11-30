@@ -217,12 +217,16 @@ export async function logoutTorBox() {
 
 
 //#region Add to Library
-export async function addStreamtoTorbox(hash, rawStream) {
+export async function addStreamtoTorbox(hash, rawStream, selectedMedia = null) {
     const key = getCurrentUserSettings().user_preferences.torboxApiKey;
 
     const magnetLink = hash ? `magnet:?xt=urn:btih:${hash}` : null;
 
-    const media = mediaStore.get();
+    const media = selectedMedia || mediaStore.get();
+    if (!media?.id || !media.type) {
+        showToast('Could not identify the title for this stream. Reopen the stream picker from its media page.', 'error');
+        return;
+    }
     const playOnAdd = shouldPlayOnAdd();
 
     console.log(media, rawStream);

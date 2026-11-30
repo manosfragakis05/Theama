@@ -11,6 +11,7 @@ export function getScrapingProviders() {
 
 // Notify the caller as each add-on finishes; the final result keeps provider order.
 export async function loadAllAddonsParallel(type, streamId, season = null, episode = null, onAddonLoaded = null) {
+    if (type === "tv") type = "series";
     const userAddons = getScrapingProviders();
     const pathId = getStreamPathId(type, streamId, season, episode);
 

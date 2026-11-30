@@ -746,9 +746,9 @@ function preparePickerGroups(franchiseGroups, { title: cleanName = '', tmdbId = 
     const seasonSources = new Map();
     const watchedCounts = watchProgress?.watched_counts || {};
     const position = Number(watchProgress?.position_seconds);
-    const duration = Number(watchProgress?.duration_seconds);
-    const progressPercent = Number.isFinite(position) && Number.isFinite(duration) && duration > 0
-        ? Math.max(0, Math.min(position / duration * 100, 100)) : null;
+    const progressDuration = Number(watchProgress?.duration_seconds);
+    const progressPercent = Number.isFinite(position) && Number.isFinite(progressDuration) && progressDuration > 0
+        ? Math.max(0, Math.min(position / progressDuration * 100, 100)) : null;
 
     sortedGroupKeys.forEach(key => {
         const groupData = franchiseGroups[key];
@@ -829,6 +829,7 @@ function preparePickerGroups(franchiseGroups, { title: cleanName = '', tmdbId = 
                     seriesTitle: cleanName,
                     season: groupData.title,
                     fileType: groupData.fileType,
+                    duration: fileObj.duration ?? null,
                     isExtended,
                     isExtra,
                     episodeNumber: isMovieFile ? null : displayEpisode,
@@ -878,6 +879,32 @@ function preparePickerGroups(franchiseGroups, { title: cleanName = '', tmdbId = 
 
 async function loadEpisodeGroups(franchiseGroups, formattedMedia) {
     const tmdbId = formattedMedia?.tmdbId;
+
+    const movieGroups = Object.values(franchiseGroups).filter(group => group.fileType === 'Movie');
+    const movieIds = new Set(movieGroups.flatMap(group => group.files || [])
+        .map(file => file.tmdbId ?? (formattedMedia?.type === 'movie' ? tmdbId : null))
+        .filter(id => id != null)
+        .map(String));
+    const movieDurations = new Map();
+    await Promise.all([...movieIds].map(async id => {
+        const mainMovie = String(tmdbId) === id && formattedMedia?.type === 'movie'
+            ? formattedMedia.raw : null;
+        let runtime = mainMovie?.runtime;
+        if (!(typeof runtime === 'number' && Number.isFinite(runtime) && runtime > 0)) {
+            const movieMetadata = await fetchMediaMetadata(id, null, 'movie');
+            runtime = movieMetadata?.runtime;
+        }
+        if (typeof runtime === 'number' && Number.isFinite(runtime) && runtime > 0) {
+            movieDurations.set(id, runtime);
+        }
+    }));
+
+    for (const group of movieGroups) {
+        for (const file of group.files || []) {
+            const id = file.tmdbId ?? (formattedMedia?.type === 'movie' ? tmdbId : null);
+            file.duration = movieDurations.get(String(id)) ?? null;
+        }
+    }
 
     if (tmdbId && formattedMedia.type === 'movie' && formattedMedia.imdbId) {
         for (const group of Object.values(franchiseGroups)) {
@@ -1007,6 +1034,8 @@ async function loadEpisodeGroups(franchiseGroups, formattedMedia) {
                     if (tmdbEpData) {
                         file.watchSeason = fetchSeason;
                         file.watchEpisode = tmdbEpData.episode_number;
+                        file.duration = typeof tmdbEpData.runtime === 'number' && tmdbEpData.runtime > 0
+                            ? tmdbEpData.runtime : null;
                         file.displayTitle = tmdbEpData.name;
                         file.displayThumbnail = tmdbEpData.still_path
                             ? `https://image.tmdb.org/t/p/w500${tmdbEpData.still_path}`

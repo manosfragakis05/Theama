@@ -54,11 +54,12 @@ export const streamState = {
 };
 
 // Panel with streams from each addon
-export function showStreamPicker(mainTitle, addonResults = []) {
+export function showStreamPicker(mainTitle, addonResults = [], selectedMedia = null) {
     const modal = document.getElementById('stream-picker-modal');
     const tabsContainer = document.getElementById('addon-tabs-container');
     const list = document.getElementById('stream-picker-list');
 
+    streamState.selectedMedia = selectedMedia;
     document.getElementById('stream-picker-title').innerText = `${mainTitle}`;
 
     const userAddons = getScrapingProviders();
@@ -411,9 +412,9 @@ const renderLine = (lineData) => lineData.map(item => {
 
 
 //#region Main Card
-export async function submitStreamSource(raw) {
+export async function submitStreamSource(raw, media = streamState.selectedMedia) {
     const hash = getStreamHash(raw);
-    await addStreamtoTorbox(hash, raw);
+    await addStreamtoTorbox(hash, raw, media);
 }
 
 function createStreamCard(stream, isRecommended) {

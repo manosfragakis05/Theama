@@ -23,8 +23,8 @@ export async function downloadFile(torrentId, fileId, fileName, torboxType = 'to
 
     try {
         if (String(torrentId).startsWith('library:')) {
-            const { resolveLibraryTorrentFile } = await import('../utils/streams.js');
-            const file = await resolveLibraryTorrentFile(torrentId, fileId);
+            //const { resolveLibraryTorrentFile } = await import('../utils/streams.js');
+            //const file = await resolveLibraryTorrentFile(torrentId, fileId);
             torrentId = file.torrentId;
             fileId = file.fileId;
         }

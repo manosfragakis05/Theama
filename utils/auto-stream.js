@@ -43,9 +43,11 @@ export function getStreamSizeBytes(stream) {
 // Preserve add-on and source order, applying the same buckets as the picker.
 export function selectFirstSource(addonResults, preferences, durationMinutes) {
     const bucket = { '4K': 'bucket4K', '1080p': 'bucket1080p', other: 'bucketOther' }[preferences.playFirstSourceResolution] || 'bucket1080p';
+
     const limitGB = Number(preferences.playFirstSourceMaxSizeGB);
     const hasLimit = Number.isFinite(limitGB) && limitGB > 0;
     if (hasLimit && !(Number.isFinite(durationMinutes) && durationMinutes > 0)) return null;
+    
     const maxBytes = hasLimit ? limitGB * 1e9 * durationMinutes / 120 : Infinity;
 
     for (const result of addonResults) {
