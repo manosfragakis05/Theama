@@ -12,10 +12,10 @@ export function parseFormated(stream) {
         streamName.includes('torbox+') ||
         streamName.includes('tb+') ||
         streamName.includes('torbox⚡') ||
-        streamName.includes('tb⚡');
+        streamName.includes('tb⚡') ||
+        streamName.includes('instant tb');
+    streamName.includes('instant');
 
-
-    const pttData = parseMedia(streamDesc);
 
     let finalResolution = "";
 
@@ -40,7 +40,7 @@ export function parseFormated(stream) {
         seeders: 0,
         resolution: finalResolution,
         size: null,
-        languages: [],
+        languages: {},
         multi: null
     };
 
@@ -48,6 +48,16 @@ export function parseFormated(stream) {
     const seederMatch = streamDesc.match(/👤[\s\-:|]*([\d,]+)/u);
     if (seederMatch) {
         streamData.seeders = parseInt(seederMatch[1].replace(/,/g, ''), 10) || 0;
+    }
+
+    const pttData = customParser(streamDesc);
+    
+    const nameMatch = streamDesc.match(/(?:^|\r?\n)[ \t]*Name:[ \t]*([^\r\n]*)/i);
+    const name = nameMatch?.[1].trim();
+    if (name) {
+        console.log(name);
+        pttData.title = parseMedia(name).title;
+        console.log(pttData.title);
     }
 
     // Size
@@ -59,19 +69,7 @@ export function parseFormated(stream) {
     }
 
     // Languages
-    const lineLanguages = extractLanguage(streamDesc);
-
-    if (lineLanguages.languages) {
-        streamData.languages = lineLanguages.languages;
-    }
-
-    if (lineLanguages.multi) {
-        streamData.multi = lineLanguages.multi;
-    }
-
-    if (!streamData.languages || streamData.languages.length === 0) {
-        streamData.languages = pttData.languages || null;
-    }
+    streamData.languages = { ...pttData.languages, ...pttData.languageTags };
 
     const fullData = { ...pttData, ...streamData };
 
@@ -79,8 +77,6 @@ export function parseFormated(stream) {
 }
 
 export function parseMediaData(rawString) {
-    let cleanName = rawString.toLowerCase();
-
     const parsed = parseMedia(rawString);
 
     // Works for now

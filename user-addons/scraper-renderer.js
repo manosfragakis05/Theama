@@ -9,27 +9,30 @@ import { getResolutionBucket } from '../utils/auto-stream.js';
 //#region Parse Streams
 
 export function filterAndSortStreams(streams, addonName) {
+    const parsedStreams = streams.map(stream => {
+        const parsedFormatted = parseFormated(stream);
 
-    // Pass all streams to ptt
-    let parsedStreams = streams.map(stream => {
-        const rawTitle = stream.description || stream.title || stream.name || "";
-        const streamName = (stream.name || "").toLowerCase();
-
-        const parsed = parseFormated(stream);
-
-        // Audio Tier Classification
-        let audioTier = parsed.audio;
-
-        // Video Tier Classification
-        let videoTier = parsed.codec;
+        const audioCodecs = Array.isArray(parsedFormatted.audio)
+            ? parsedFormatted.audio
+            : Array.isArray(parsedFormatted.audioType?.codecs) ? parsedFormatted.audioType.codecs : [];
+        const languages = Array.isArray(parsedFormatted.languages)
+            ? parsedFormatted.languages
+            : Object.values(parsedFormatted.languages || {}).flat().filter(value => typeof value === 'string');
+        const quality = parsedFormatted.source?.source || parsedFormatted.quality || '';
+        const parsedData = {
+            ...parsedFormatted,
+            audioType: { ...parsedFormatted.audioType, codecs: audioCodecs },
+            languages,
+            source: { ...parsedFormatted.source, source: quality }
+        };
 
         return {
             rawStream: stream,
-            parsedData: parsed,
-            isCached: parsed.isCached,
-            resolution: parsed.resolution,
-            audioTier: audioTier,
-            videoTier: videoTier
+            parsedData,
+            isCached: parsedFormatted.isCached,
+            resolution: parsedFormatted.resolution,
+            audioTier: parsedFormatted.audioTier || { tier: 'Standard' },
+            videoTier: parsedFormatted.codec
         };
     });
 

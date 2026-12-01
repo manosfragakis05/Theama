@@ -1147,7 +1147,7 @@ function renderPickerUI(pickerData, listElement, mediaMetadata) {
     updateMetadataField('#picker-year', mediaMetadata?.year);
     updateMetadataField('#picker-runtime', mediaMetadata?.runtime);
     updateMetadataField('#picker-cast', mediaMetadata?.cast?.length
-        ? `Cast: ${mediaMetadata.cast.join(', ')}` : '');
+        ? `Cast: ${mediaMetadata.cast.slice(0, 10).join(', ')}` : '');
 
     const selectedSources = new Map();
 

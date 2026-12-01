@@ -1087,13 +1087,13 @@
                                 <p id="play-first-source-size-hint" class="text-xs text-slate-400">Scales with movie or
                                     episode duration: 6 GB for 2 hours allows 1 GB for 20 minutes. Leave blank for no
                                     limit. With a limit, unknown sizes or durations require manual selection.</p>
-                                <p class="text-xs text-slate-400">These preferences sync to your Theama account when
-                                    signed in.</p>
                             </fieldset>
 
                             <label class="flex items-center justify-between py-3 cursor-pointer select-none">
-                                <span class="text-white font-medium text-base">Parse and format addon
-                                    links.
+                                <span class="text-white font-medium text-base">Parse and format streams.
+                                    <span id="parse-option-hint" class="block text-xs text-slate-400 mt-1">Get clean
+                                        stream results and badges like audio and video quality.
+                                    </span>
                                 </span>
                                 <input type="checkbox" id="parse-links-toggle" class="custom-toggle" checked>
                             </label>
@@ -1140,15 +1140,12 @@
                                 </button>
                             </div>
 
-                            <div class="flex items-center justify-between gap-3 py-3">
-                                <span class="text-white font-medium text-base">Custom Subtitle Style
-                                    <span id="subtitle-presets-hint" class="block text-xs text-slate-400 mt-1">Create
-                                        custom subtitle presets, stored locally.</span>
-                                </span>
-                                <div class="flex items-end gap-2">
-                                    <div class="relative min-w-0 max-w-[60%]">
+                            <div class="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+                                <span class="min-w-0 text-white font-medium text-base">Subtitle Style</span>
+                                <div class="flex w-full items-end gap-2 sm:w-64">
+                                    <div class="relative min-w-0 flex-1">
                                         <select id="select-subtitles-preset-btn"
-                                            class="appearance-none min-h-11 w-full cursor-pointer rounded-xl border border-blue-500/30 bg-blue-500/10 py-2.5 pl-3.5 pr-10 text-sm font-semibold text-blue-300 shadow-sm transition-colors hover:border-blue-500/60 hover:bg-blue-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900">
+                                            class="appearance-none min-h-11 w-full truncate cursor-pointer rounded-xl border border-blue-500/30 bg-blue-500/10 py-2.5 pl-3.5 pr-10 text-sm font-semibold text-blue-300 shadow-sm transition-colors hover:border-blue-500/60 hover:bg-blue-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900">
                                         </select>
                                         <svg class="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2"
                                             aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1157,9 +1154,9 @@
                                         </svg>
                                     </div>
 
-                                    <div class="relative min-w-0 max-w-[60%]">
+                                    <div class="relative min-w-0 flex-1">
                                         <select id="select-subtitles-size-btn"
-                                            class="appearance-none min-h-11 w-full cursor-pointer rounded-xl border border-blue-500/30 bg-blue-500/10 py-2.5 pl-3.5 pr-10 text-sm font-semibold text-blue-300 shadow-sm transition-colors hover:border-blue-500/60 hover:bg-blue-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900">
+                                            class="appearance-none min-h-11 w-full truncate cursor-pointer rounded-xl border border-blue-500/30 bg-blue-500/10 py-2.5 pl-3.5 pr-10 text-sm font-semibold text-blue-300 shadow-sm transition-colors hover:border-blue-500/60 hover:bg-blue-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900">
                                             <option value="large">Large</option>
                                             <option value="medium">Medium</option>
                                             <option value="small">Small</option>
