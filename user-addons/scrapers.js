@@ -147,10 +147,6 @@ async function readAddonStreams(response, addonName, signal = null) {
     signal?.throwIfAborted();
     if (!Array.isArray(data?.streams)) throw new Error('The add-on did not return a streams list.');
 
-    //data.streams.forEach(stream => {
-    //    const hash = getStreamHash(stream);
-    //    console.log(`[${addonName}]`, hash);
-    //});
     return data.streams;
 }
 //#endregion

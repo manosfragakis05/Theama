@@ -13,12 +13,10 @@ import { parseMediaData } from '../utils/parseMedia.js';
 import { getPosterForLibrary, getTmdbId } from '../metadata/metadata.js';
 import { openPicker } from '../metadata/picker.js';
 
-import { downloadFile } from '../streaming/download.js';
 import { createLibraryCard } from './library-renderer.js';
 import { createLibraryGrid } from './library-grid.js';
 import { loadAppLibrary, addToAppLibrary } from './app-library.js';
 
-export { downloadFile } from '../streaming/download.js';
 
 export function initializeLibraryTabs() {
     const tabs = [...document.querySelectorAll('[data-library-tab]')];
@@ -385,9 +383,6 @@ function updateAddLibraryButton(card, item) {
 function renderItem(item) {
     const context = getMetadataContext();
     const t = item.torrent;
-    const files = t.files || [];
-    const video = files.find(f => /\.(mkv|mp4|avi|mov)$/i.test(f.name));
-    const playableFile = video || files[0];
 
     const card = createLibraryCard(
         item.name,
@@ -395,6 +390,7 @@ function renderItem(item) {
         item.mediaText,
         item.size
     );
+    card.querySelector('[data-action="download"]')?.remove();
     if (t.torboxType === 'usenet') card.querySelector('.library-type').textContent = `${item.mediaText} · Usenet`;
     updateAddLibraryButton(card, item);
 
@@ -452,13 +448,6 @@ function renderItem(item) {
             await deleteFromTorbox(t.id, event, t.torboxType);
             return;
         }
-        if (btn?.dataset.action === 'download') {
-            event.stopPropagation();
-            return playableFile
-                ? downloadFile(t.id, playableFile.id, playableFile.name, t.torboxType)
-                : showToast("No playable files found.", "error");
-        }
-
         // Handle Card Click (Play/Open)
         if (appState.clickCooldown) { showToast("Please wait a moment."); return; }
         appState.clickCooldown = true;
@@ -481,5 +470,59 @@ function renderItem(item) {
     });
 
     return card;
+}
+//#endregion
+
+
+
+//#region Local files
+function attemptOpenScheme(schemeUrl, timeout = 500) {
+    return new Promise((resolve) => {
+        let backgrounded = false;
+        const onVisibilityChange = () => {
+            if (document.hidden) backgrounded = true;
+        };
+        document.addEventListener('visibilitychange', onVisibilityChange);
+
+        window.location.href = schemeUrl;
+
+        setTimeout(() => {
+            document.removeEventListener('visibilitychange', onVisibilityChange);
+            resolve(backgrounded);
+        }, timeout);
+    });
+}
+
+async function openWithBrowserFallbackChain(url, shareTitle) {
+    const chromeUrl = url.replace(/^https:\/\//, 'googlechromes://')
+        .replace(/^http:\/\//, 'googlechrome://');
+    const braveUrl = `brave://open-url?url=${encodeURIComponent(url)}`;
+    const firefoxUrl = `firefox://open-url?url=${encodeURIComponent(url)}`;
+
+    if (await attemptOpenScheme(chromeUrl)) return;
+    if (await attemptOpenScheme(braveUrl)) return;
+    if (await attemptOpenScheme(firefoxUrl)) return;
+
+    // None of the three appear installed — fall back to the share sheet
+    if (navigator.share) {
+        try {
+            await navigator.share({ url, title: shareTitle });
+        } catch (shareErr) {
+            showToast("Open this link in Safari to download.", "info");
+        }
+    } else {
+        showToast("Downloads don't work in the installed app — open this site in Safari instead.", "info");
+    }
+}
+
+function isIOS() {
+    const ua = navigator.userAgent;
+    const isIPad = ua.includes('Macintosh') && navigator.maxTouchPoints > 1;
+    return /iPad|iPhone|iPod/.test(ua) || isIPad;
+}
+
+function isStandalonePWA() {
+    return window.matchMedia('(display-mode: standalone)').matches
+        || window.navigator.standalone === true;
 }
 //#endregion

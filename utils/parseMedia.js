@@ -55,9 +55,7 @@ export function parseFormated(stream) {
     const nameMatch = streamDesc.match(/(?:^|\r?\n)[ \t]*Name:[ \t]*([^\r\n]*)/i);
     const name = nameMatch?.[1].trim();
     if (name) {
-        console.log(name);
         pttData.title = parseMedia(name).title;
-        console.log(pttData.title);
     }
 
     // Size

@@ -14,7 +14,16 @@ export default defineConfig({
             workbox: {
                 globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
                 globIgnores: ['**/privacy.html'],
-                navigateFallbackDenylist: [/^\/privacy(?:\.html|\/)?(?:\?.*)?$/, /^\/anilist-callback(?:\.html)?\/?$/]
+                navigateFallbackDenylist: [/^\/privacy(?:\.html|\/)?(?:\?.*)?$/, /^\/anilist-callback(?:\.html)?\/?$/],
+                runtimeCaching: [
+                    {
+                        urlPattern: /^https:\/\/image\.tmdb\.org\/.*/i,
+                        handler: 'CacheFirst',
+                        options: {
+                            cacheName: 'downloaded-thumbnails-v1',
+                        },
+                    }
+                ],
             },
             manifest: {
                 "name": "Theama",

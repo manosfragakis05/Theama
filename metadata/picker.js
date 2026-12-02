@@ -18,6 +18,7 @@ import {
 } from './metadata.js';
 
 import { fetchWatchProgress } from '../user-data/watch-history.js';
+import { triggerMediaDownload } from '../streaming/download.js';
 
 //#region Open Logic
 let pickerGeneration = 0;
@@ -76,7 +77,6 @@ export async function openPicker(libraryData, tmdbId, title) {
     if (userId !== appState.currentUser?.id) return;
 
     const normalizedGroups = normalizePickerGroups(groups);
-    console.log(normalizedGroups);
 
     const fallbackImage = torrents.map(torrent => document.getElementById(`img-${torrent.id}`)?.src).find(Boolean) || '';
     const pickerData = preparePickerGroups(normalizedGroups, { title: cleanName, tmdbId, fallbackImage, watchProgress });
@@ -665,7 +665,6 @@ function createPickerSourceSelector(sources, label) {
             }))
         ]
     };
-    console.log(badges);
     return badges;
 }
 
@@ -847,7 +846,6 @@ function preparePickerGroups(franchiseGroups, { title: cleanName = '', tmdbId = 
                     isWatched: episodeTmdbId != null && Number(watchedCounts[episodeKey]) > 0,
                     progressPercent: episodeTmdbId != null && watchProgress?.current_episode === episodeKey
                         ? progressPercent : null,
-                    canDownload: !isUrl,
                     sourceType: 'torrent',
                     ...(isUrl ? { sourceType: 'url', sourceUrl: fileObj.sourceUrl } : {}),
                     ...(sourceTorrent?.addonMedia ? {
@@ -1195,8 +1193,8 @@ function renderPickerUI(pickerData, listElement, mediaMetadata) {
         onEpisodePlay: (episode, group) => playEpisodes(group.episodes, { startItem: episode, includeThemes: true }),
         onEpisodeQueue: queueEpisodes,
         onGroupQueue: group => queueEpisodes(group.episodes),
-        onEpisodeDownload: (episode) => {
-            // FIX DOWNLOAD
+        onEpisodeDownload: (episode, onProgress) => {
+            triggerMediaDownload(episode, onProgress);
         },
         onQueue: () => queueEpisodes(visibleEpisodes, { includeThemes: false })
     }, listElement);
@@ -1249,11 +1247,10 @@ function renderPickerView({ title, seasons, getSeason, onPlay, onShuffle, onQueu
             card.querySelector('.picker-episode-extended').classList.toggle('hidden', !episode.isExtended);
             card.querySelector('.picker-episode-size').textContent = episode.size;
             badge.textContent = episode.badge;
+            
             card.querySelector('.picker-episode-title').textContent = episode.title;
             card.querySelector('.picker-episode-watched').classList.toggle('hidden', !episode.isWatched);
-            card.querySelectorAll('[data-action="download"]').forEach(button => {
-                button.classList.toggle('hidden', !episode.canDownload);
-            });
+
             if (episode.progressPercent !== null) {
                 const progressBar = card.querySelector('.picker-episode-progress');
                 progressBar.classList.remove('hidden');
@@ -1298,7 +1295,11 @@ function renderPickerView({ title, seasons, getSeason, onPlay, onShuffle, onQueu
                         optionsToggle.focus({ preventScroll: true });
                     }
                     if (btn.dataset.action === 'download') {
-                        onEpisodeDownload(episode);
+                        onEpisodeDownload(episode, percent => {
+                            const progress = card.querySelector('.picker-episode-download-progress');
+                            progress.textContent = percent === null ? 'Downloading…' : `${percent}%`;
+                            progress.classList.remove('hidden');
+                        });
                     } else {
                         onEpisodeQueue(episode);
                     }

@@ -1,112 +1,283 @@
-import { getCurrentUserSettings } from '../user-data/user-settings.js';
 import { smartFetch, showToast } from '../services/config.js';
-// --- DOWNLOAD ---
+import { getPlayableSource } from '../utils/streams.js';
 
-/**
- * Requests a direct CDN link from TorBox and triggers a download.
- * On iOS standalone PWAs (no native download manager), tries Chrome,
- * Brave, then Firefox via custom URL schemes before falling back to
- * the native share sheet.
- *
- * @param {string|number} torrentId
- * @param {string|number} fileId
- * @param {string} fileName - used as the share-sheet title on iOS fallback
- */
-export async function downloadFile(torrentId, fileId, fileName, torboxType = 'torrent') {
-    const key = getCurrentUserSettings().user_preferences.torboxApiKey;
-    if (!key) {
-        showToast("API key not found.", "error");
-        return;
-    }
+//#region OPFS
 
-    showToast("Starting download...", "info");
+let persistRequested = false;
+
+async function ensurePersistentStorage() {
+    if (persistRequested || !navigator.storage?.persist) return;
+    persistRequested = true; // only ask once per page load
 
     try {
-        if (String(torrentId).startsWith('library:')) {
-            //const { resolveLibraryTorrentFile } = await import('../utils/streams.js');
-            //const file = await resolveLibraryTorrentFile(torrentId, fileId);
-            torrentId = file.torrentId;
-            fileId = file.fileId;
+        if (await navigator.storage.persisted()) return;
+        const granted = await navigator.storage.persist();
+        if (!granted) {
+            console.warn('Persistent storage not granted; downloads may be evicted under storage pressure.');
+            showToast('Downloads may be removed by your browser if storage runs low');
         }
-        const isUsenet = torboxType === 'usenet';
-        const params = new URLSearchParams({
-            token: key, [isUsenet ? 'usenet_id' : 'torrent_id']: String(torrentId), file_id: String(fileId)
-        });
-        const apiUrl = `https://api.torbox.app/v1/api/${isUsenet ? 'usenet' : 'torrents'}/requestdl?${params}`;
-        const response = await smartFetch(apiUrl);
-        const result = await response.json();
-
-        if (!result.success || !result.data) {
-            showToast(result.detail || "Failed to get download link.", "error");
-            return;
-        }
-
-        const cdnUrl = result.data;
-
-        if (isIOS() && isStandalonePWA()) {
-            await openWithBrowserFallbackChain(cdnUrl, fileName);
-            return;
-        }
-
-        const a = document.createElement('a');
-        a.href = cdnUrl;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-
     } catch (error) {
-        console.error("Download error:", error);
-        showToast("Network error starting download.", "error");
+        console.warn('Could not request persistent storage:', error);
     }
 }
 
-function attemptOpenScheme(schemeUrl, timeout = 500) {
-    return new Promise((resolve) => {
-        let backgrounded = false;
-        const onVisibilityChange = () => {
-            if (document.hidden) backgrounded = true;
-        };
-        document.addEventListener('visibilitychange', onVisibilityChange);
+export async function triggerMediaDownload(mediaObject, onProgress) {
+    ensurePersistentStorage();
+    try {
+        const source = await getPlayableSource(mediaObject);
+        if (!source) throw new Error('Could not resolve a download source.');
 
-        window.location.href = schemeUrl;
-
-        setTimeout(() => {
-            document.removeEventListener('visibilitychange', onVisibilityChange);
-            resolve(backgrounded);
-        }, timeout);
-    });
+        console.log(mediaObject);
+        await downloadToOPFS(source, mediaObject, onProgress);
+    } catch (error) {
+        console.error('Download error:', error);
+        showToast(error.message || 'Could not save this download.', 'error');
+    }
 }
 
-async function openWithBrowserFallbackChain(url, shareTitle) {
-    const chromeUrl = url.replace(/^https:\/\//, 'googlechromes://')
-        .replace(/^http:\/\//, 'googlechrome://');
-    const braveUrl = `brave://open-url?url=${encodeURIComponent(url)}`;
-    const firefoxUrl = `firefox://open-url?url=${encodeURIComponent(url)}`;
+function cleanSegment(value) {
+    return String(value ?? '').replace(/[\\/:*?"<>|]/g, '_').trim();
+}
 
-    if (await attemptOpenScheme(chromeUrl)) return;
-    if (await attemptOpenScheme(braveUrl)) return;
-    if (await attemptOpenScheme(firefoxUrl)) return;
+// Validation only, no OPFS calls
+function resolveMediaPath(mediaObject) {
+    if (!navigator.storage?.getDirectory) {
+        throw new Error('This browser does not support OPFS.');
+    }
 
-    // None of the three appear installed — fall back to the share sheet
-    if (navigator.share) {
-        try {
-            await navigator.share({ url, title: shareTitle });
-        } catch (shareErr) {
-            showToast("Open this link in Safari to download.", "info");
+    const mediaType = String(mediaObject?.mediaType || mediaObject?.media_type || 'media').toLowerCase();
+    const rawFolderName =
+        mediaObject?.seriesTitle ||
+        mediaObject?.title ||
+        mediaObject?.fileName ||
+        (mediaObject?.id != null ? `Item ${mediaObject.id}` : null);
+    if (!rawFolderName) throw new Error('Missing title or id to create OPFS folder.');
+
+    const season = mediaObject?.seasonNumber == null ? null : Number(mediaObject.seasonNumber);
+    if (mediaType !== 'movie' && (!Number.isInteger(season) || season < 0)) {
+        throw new Error('Missing seasonNumber for non-movie media.');
+    }
+
+    return {
+        mediaFolderName: cleanSegment(rawFolderName),
+        seasonFolderName: mediaType === 'movie' ? null : `Season ${String(season).padStart(2, '0')}`,
+    };
+}
+
+// Creates the folders
+async function ensureDirectories({ mediaFolderName, seasonFolderName }) {
+    const root = await navigator.storage.getDirectory();
+    const mediaFolder = await root.getDirectoryHandle(mediaFolderName, { create: true });
+    const targetFolder = seasonFolderName
+        ? await mediaFolder.getDirectoryHandle(seasonFolderName, { create: true })
+        : mediaFolder;
+    return { root, mediaFolder, targetFolder };
+}
+
+async function downloadToOPFS(source, mediaObject, onProgress) {
+    if (!source || !mediaObject?.id) {
+        throw new Error('Missing source or media ID.');
+    }
+
+    const displayName =
+        mediaObject.seriesTitle ||
+        mediaObject.title ||
+        mediaObject.fileName ||
+        `Item ${mediaObject.id}`;
+
+    const episode =
+        mediaObject.episodeNumber == null ? null : Number(mediaObject.episodeNumber);
+
+    const episodePrefix = Number.isInteger(episode)
+        ? `E${String(episode).padStart(2, '0')} - `
+        : '';
+
+    const response = await smartFetch(source, { proxyMode: 'media' });
+    if (!response.ok || !response.body) {
+        throw new Error(`Download failed (HTTP ${response.status}).`);
+    }
+
+    const { mediaFolderName, seasonFolderName } = resolveMediaPath(mediaObject);
+
+    const rawName = `${episodePrefix}${mediaObject.title || mediaObject.fileName || displayName}`;
+    const { base, ext: nameExt } = splitVideoExtension(rawName.trim());
+
+    const sourceExt = guessExtension(response, source);
+    const fileNameExt = splitVideoExtension(String(mediaObject.fileName || '').trim()).ext;
+    const extension = sourceExt ?? fileNameExt ?? nameExt ?? '.mkv';
+
+    const cleanBase = cleanSegment(base.replace(/[.\s]+$/g, '')) || '_';
+    const fileName = `${cleanBase}${extension}`;
+    const relativeFileName = seasonFolderName
+        ? `${mediaFolderName}/${seasonFolderName}/${fileName}`
+        : `${mediaFolderName}/${fileName}`;
+
+    // Only now touch OPFS
+    const { root, mediaFolder, targetFolder } = await ensureDirectories({ mediaFolderName, seasonFolderName });
+
+    // Remember whether this file was already there (a re-download)
+    let existed = true;
+    try { await targetFolder.getFileHandle(fileName); } catch { existed = false; }
+
+    const fileHandle = await targetFolder.getFileHandle(fileName, { create: true });
+    const total = Number(response.headers.get('Content-Length')) || null;
+    const reader = response.body.getReader();
+    let writer;
+
+    let received = 0;
+    let lastLoggedAt = Date.now();
+    let lastPercent = null;
+    onProgress?.(0);
+
+    try {
+        writer = await fileHandle.createWritable();
+
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+
+            await writer.write(value);
+            received += value.byteLength;
+
+            const percent = total ? Math.floor((received / total) * 100) : null;
+            if (percent !== null && percent !== lastPercent) {
+                onProgress?.(percent);
+                lastPercent = percent;
+            }
+
+            if (Date.now() - lastLoggedAt >= 1000) {
+                console.log('Download progress', {
+                    receivedBytes: received,
+                    totalBytes: total,
+                    percent,
+                });
+                lastLoggedAt = Date.now();
+            }
         }
-    } else {
-        showToast("Downloads don't work in the installed app — open this site in Safari instead.", "info");
+
+        await writer.close();
+        if (total) {
+            onProgress?.(100);
+        }
+        onDownloadFinish();
+    } catch (error) {
+        reader.cancel().catch(() => { });                         // stop the network transfer
+        await writer?.abort(error).catch(() => { });              // discard the swap file
+        if (!existed) await targetFolder.removeEntry(fileName).catch(() => { }); // remove the empty file
+        throw error;
     }
+
+    await cacheThumbnail(mediaFolder, mediaObject.thumbnail, relativeFileName);
+
+    return {
+        root,
+        mediaFolder,
+        targetFolder,
+        fileHandle,
+        fileName,
+        relativeFileName,
+    };
 }
 
-function isIOS() {
-    const ua = navigator.userAgent;
-    const isIPad = ua.includes('Macintosh') && navigator.maxTouchPoints > 1;
-    return /iPad|iPhone|iPod/.test(ua) || isIPad;
+function onDownloadFinish() {
+    showToast('Download saved for offline use.', 'success');
 }
 
-function isStandalonePWA() {
-    return window.matchMedia('(display-mode: standalone)').matches
-        || window.navigator.standalone === true;
+async function cacheThumbnail(showFolder, thumbnailSource, relativeFileName) {
+    if (!showFolder || !relativeFileName) return null;
+    if (!thumbnailSource) return null;
+
+    let validUrl = null;
+    try {
+        const image = new Image();
+        image.src = thumbnailSource;
+        await image.decode();
+        validUrl = thumbnailSource;
+        storeThumbnailInCache(validUrl);
+    } catch (error) {
+        console.warn(`Failed loading thumbnail for "${relativeFileName}":`, error);
+        return null;
+    }
+
+    const metaHandle = await showFolder.getFileHandle('metadata.json', { create: true });
+
+    let metadata = {};
+    try {
+        const file = await metaHandle.getFile();
+        const text = await file.text();
+        if (text) {
+            metadata = JSON.parse(text);
+        }
+    } catch {
+        metadata = {};
+    }
+
+    metadata[relativeFileName] = validUrl;
+
+    const writer = await metaHandle.createWritable();
+    await writer.write(JSON.stringify(metadata, null, 2));
+    await writer.close();
+
+    return validUrl;
 }
 
+const THUMB_CACHE = 'downloaded-thumbnails-v1';
+async function storeThumbnailInCache(url) {
+    // Validate: decode() only succeeds for a real image (an HTML error page would throw)
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+
+    // Opaque response; cache.add() rejects these, so use fetch + put
+    const res = await fetch(url, { mode: 'no-cors' });
+    const cache = await caches.open(THUMB_CACHE);
+    await cache.put(url, res);
+}
+
+const EXT_BY_MIME = {
+    'video/mp4': '.mp4',
+    'video/webm': '.webm',
+    'video/x-matroska': '.mkv',
+    'video/matroska': '.mkv',
+    'application/x-matroska': '.mkv',
+    'video/quicktime': '.mov',
+    'video/x-m4v': '.m4v',
+    'application/mp4': '.mp4',
+    'video/x-msvideo': '.avi',
+    'video/mp2t': '.ts',
+    'video/mpeg': '.mpeg',
+    'video/ogg': '.ogv',
+    'application/ogg': '.ogv',
+    'video/x-flv': '.flv',
+    'video/x-ms-asf': '.asf',
+    'video/x-ms-wmv': '.wmv',
+};
+const VIDEO_EXT_RE = /\.(mp4|m4v|mkv|webm|mov|qt|avi|ts|m2ts|mts|mpeg|mpg|ogg|ogv|flv|asf|wmv)$/i;
+
+function guessExtension(response, source) {
+    const type = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() ?? '';
+
+    if (EXT_BY_MIME[type]) return EXT_BY_MIME[type];
+
+    try {
+        const match = new URL(source, location.href).pathname.match(VIDEO_EXT_RE);
+        if (match) return match[0].toLowerCase();
+    } catch { }
+
+    if (type.startsWith('text/') || type.includes('mpegurl') || type.includes('dash')) {
+        throw new Error('Source is not a direct video file.');
+    }
+    return null;
+}
+
+function splitVideoExtension(name) {
+    const normalizedName = name.trim().replace(/[.\s]+$/g, '');
+    const match = normalizedName.match(VIDEO_EXT_RE);
+    return match
+        ? {
+            base: normalizedName.slice(0, -match[0].length).replace(/[.\s]+$/g, ''),
+            ext: match[0].toLowerCase(),
+        }
+        : { base: normalizedName, ext: null };
+}
+//#endregion

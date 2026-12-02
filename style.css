@@ -411,6 +411,7 @@ select::picker-icon {
     display: none;
 }
 
+#download-season-select:open .season-dropdown-icon,
 #library-season-select:open .season-dropdown-icon,
 #library-torrent-select:open .season-dropdown-icon,
 #playback-queue-toggle[aria-expanded="true"] .queue-dropdown-icon {

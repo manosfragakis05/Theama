@@ -2,11 +2,7 @@ let wasm = null;
 let wasmLoading = null;
 let liveEngineCount = 0;
 
-/**
- * Probe response metadata without reading the video body or initializing Wasm.
- * Returns a lowercase container name (e.g. 'mkv', 'mp4', 'webm'), or null.
- * Usage in player.js: const container = await detectContainer(url);
- */
+//#region Container
 export async function detectContainer(url) {
     const mimeTypes = {
         'video/x-matroska': 'mkv', 'video/matroska': 'mkv',
@@ -52,6 +48,7 @@ export async function detectContainer(url) {
     }
     return null;
 }
+//#endregion
 
 async function ensureWasm() {
     if (wasm) return wasm;

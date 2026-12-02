@@ -22,10 +22,11 @@ let playbackGeneration = 0;
 let queuePlayback = null;
 let watchProgressInterval = null;
 let saveActiveProgress = null;
+let activeObjectUrl = null;
 let progressSave = Promise.resolve();
 
 //#region Player
-export async function startPlayer(url, name, localFileObject = null, media, playback = null) {
+export async function startPlayer(url, name, localFileObject = null, media = null, playback = null) {
     if (playback && !playback.isCurrent()) return;
     stopPlayback({ notify: !playback });
     queuePlayback = playback;
@@ -33,7 +34,9 @@ export async function startPlayer(url, name, localFileObject = null, media, play
     const generation = playbackGeneration;
     const isCurrentPlayback = () => generation === playbackGeneration && (!playback || playback.isCurrent());
 
-    console.log(media);
+    if (url && url.startsWith('blob:')) {
+        activeObjectUrl = url;
+    }
 
     const defaultPlayer = getCurrentUserSettings().user_preferences.defaultPlayer || 'Internal';
     if (defaultPlayer !== 'Internal') {
@@ -57,7 +60,7 @@ export async function startPlayer(url, name, localFileObject = null, media, play
     // CONTAINER DETECTION
     //======================
 
-    let container = await detectContainer(url);
+    let container = localFileObject ? (localFileObject.type ?? null) : await detectContainer(url);
     if (!isCurrentPlayback()) return;
     if (!container && !localFileObject) {
         try {
@@ -75,7 +78,7 @@ export async function startPlayer(url, name, localFileObject = null, media, play
         }
     }
 
-    const isMkv = container === 'mkv';
+    const isMkv = ['mkv', 'video/matroska', 'matroska', 'video/x-matroska'].includes(container);
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
     const videoType = isMkv ? 'wasm_mkv' : 'auto';
@@ -325,7 +328,7 @@ export async function startPlayer(url, name, localFileObject = null, media, play
         if (isMkv && !scoutSent && playerArt.mkvEngine) {
 
             scoutSent = true;
-            console.log("🕵️ Fetching tracks from existing engine...");
+            console.log("Fetching tracks from existing engine...");
 
             try {
                 const player = playerArt.mkvEngine;
@@ -509,6 +512,8 @@ export function stopPlayback({ notify = true } = {}) {
     queuePlayback = null;
     art = null;
 
+    revokeActiveObjectUrl();
+
     if (instance) {
         // A load that is still in progress destroys itself when it settles.
         if (instance.mkvEngine && !instance.mkvLoading) {
@@ -540,13 +545,19 @@ function handlePlaybackFailure(reason, media) {
     if (failedPlayback) failedPlayback.onStatus('failed', reason);
     else showToast(`Playback Failed: ${reason}`, 'error');
 
-    console.log(media);
     const demoClick = async () => {
         const duration = Number.isFinite(media?.duration) && media.duration > 0
             ? media.duration : 140;
         await catchDemoVideo(media, duration);
     }
     showToastWithButton("Demo video detected.", "Re-add source?", demoClick);
+}
+
+function revokeActiveObjectUrl() {
+    if (activeObjectUrl) {
+        URL.revokeObjectURL(activeObjectUrl);
+        activeObjectUrl = null;
+    }
 }
 //#endregion
 
@@ -667,7 +678,7 @@ async function catchDemoVideo(media, duration = 100) {
 
     const updatePicker = preferences.playFirstSource ? null : showStreamPicker(selectedMedia.title, [], selectedMedia);
     const addonResults = await loadAllAddonsParallel(type, id, media.seasonNumber, media.episodeNumber, updatePicker);
-    
+
     // Play immedietly
     if (preferences.playFirstSource) {
         // Auto play first source with "100" minutes duration since we dont 

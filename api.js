@@ -1,4 +1,4 @@
-import { showToast, MY_PROXY, TMDB_KEY, smartFetch, appState } from './services/config.js';
+import { showToast, MY_PROXY, TMDB_KEY, smartFetch } from './services/config.js';
 
 import { loadAllAddonsParallel } from './user-addons/scrapers.js';
 import { showStreamPicker, submitStreamSource } from './user-addons/scraper-renderer.js';

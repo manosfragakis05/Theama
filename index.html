@@ -348,11 +348,28 @@
                             class="px-5 py-2 rounded-lg font-bold text-slate-400 hover:text-white hover:bg-slate-800 transition-colors aria-selected:bg-blue-600 aria-selected:text-white">
                             Library
                         </button>
+
                         <button id="cloud-tab" type="button" aria-selected="false" tabindex="-1"
                             aria-controls="cloud-panel" data-library-tab="cloud-panel"
                             class="px-5 py-2 rounded-lg font-bold text-slate-400 hover:text-white hover:bg-slate-800 transition-colors aria-selected:bg-blue-600 aria-selected:text-white">
                             Cloud
                         </button>
+
+                        <button id="downloads-tab" type="button" aria-selected="false" tabindex="-1"
+                            aria-controls="downloads-panel" data-library-tab="downloads-panel"
+                            class="px-5 py-2 rounded-lg font-bold text-slate-400 hover:text-white hover:bg-slate-800 transition-colors aria-selected:bg-blue-600 aria-selected:text-white">
+                            Downloads
+                        </button>
+                    </div>
+
+                    <div id="library-panel" aria-labelledby="library-tab" tabindex="0">
+                        <div id="app-library-info-text" class="text-center text-slate-500 mt-10">Loading your library...
+                        </div>
+                        <button id="app-library-login-btn" type="button" data-library-settings
+                            class="block mx-auto mt-4 mb-6 rounded-xl bg-blue-600 px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-blue-500">
+                            Log In
+                        </button>
+                        <div id="app-library-list" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4"></div>
                     </div>
 
                     <div id="cloud-panel" aria-labelledby="cloud-tab" tabindex="0" class="hidden">
@@ -363,6 +380,11 @@
                         </button>
 
                         <div id="file-list" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+                        </div>
+                    </div>
+
+                    <div id="downloads-panel" aria-labelledby="downloads-tab" tabindex="0" class="hidden">
+                        <div id="downloads-list" class="flex flex-col gap-4">
                         </div>
 
                         <div
@@ -390,16 +412,7 @@
                                 Choose File
                             </button>
                         </div>
-                    </div>
 
-                    <div id="library-panel" aria-labelledby="library-tab" tabindex="0">
-                        <div id="app-library-info-text" class="text-center text-slate-500 mt-10">Loading your library...
-                        </div>
-                        <button id="app-library-login-btn" type="button" data-library-settings
-                            class="block mx-auto mt-4 mb-6 rounded-xl bg-blue-600 px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-blue-500">
-                            Log In
-                        </button>
-                        <div id="app-library-list" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4"></div>
                     </div>
                 </div>
 
@@ -1645,6 +1658,20 @@
                         <p
                             class="picker-episode-title min-h-10 line-clamp-2 text-sm font-medium leading-5 text-slate-300 group-hover:text-white">
                         </p>
+                        <div class="flex items-center gap-2 text-xs font-medium text-blue-300">
+                            <p class="picker-episode-download-progress peer order-2 hidden"
+                                aria-live="polite"></p>
+                            <span class="order-1 hidden peer-[:not(.hidden)]:inline">Downloading</span>
+                            <button type="button"
+                                class="order-3 hidden peer-[:not(.hidden)]:inline-flex items-center justify-center rounded p-1 text-slate-400 hover:bg-slate-700 hover:text-white"
+                                aria-label="Cancel download" title="Cancel download">
+                                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    aria-hidden="true">
+                                    <path d="m6 6 12 12M18 6 6 18" stroke-width="2"
+                                        stroke-linecap="round"></path>
+                                </svg>
+                            </button>
+                        </div>
                     </div>
                     <div class="flex shrink-0 items-center justify-end border-t border-slate-700/50 px-1 md:hidden">
                         <button type="button"

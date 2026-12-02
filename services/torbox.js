@@ -229,8 +229,6 @@ export async function addStreamtoTorbox(hash, rawStream, selectedMedia = null) {
     }
     const playOnAdd = shouldPlayOnAdd();
 
-    console.log(media, rawStream);
-
     let response;
     if (magnetLink && key) {
         response = await sendMagnetToTorbox(magnetLink, media);
