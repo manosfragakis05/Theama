@@ -5,6 +5,44 @@ import { getPlayableSource } from '../utils/streams.js';
 
 let persistRequested = false;
 
+export async function checkOPFSSupport() {
+    if (!navigator.storage?.getDirectory) {
+        throw new Error('This browser does not support OPFS.');
+    }
+
+    const root = await navigator.storage.getDirectory();
+    if (
+        typeof root.getFileHandle !== 'function' ||
+        typeof root.getDirectoryHandle !== 'function' ||
+        typeof root.removeEntry !== 'function'
+    ) {
+        throw new Error('OPFS directory methods are missing.');
+    }
+
+    const fileHandle = await root.getFileHandle('__opfs_test__.txt', { create: true });
+    const support = {
+        getFile: typeof fileHandle.getFile === 'function',
+        createWritable: typeof fileHandle.createWritable === 'function',
+        createSyncAccessHandle: typeof fileHandle.createSyncAccessHandle === 'function',
+        canCreateWritable: false,
+        error: null,
+    };
+
+    if (support.createWritable) {
+        try {
+            const writable = await fileHandle.createWritable();
+            await writable.write('ok');
+            await writable.close();
+            support.canCreateWritable = true;
+        } catch (err) {
+            support.error = `${err.name}: ${err.message}`;
+        }
+    }
+
+    await root.removeEntry('__opfs_test__.txt').catch(() => { });
+    return support;
+}
+
 async function ensurePersistentStorage() {
     if (persistRequested || !navigator.storage?.persist) return;
     persistRequested = true; // only ask once per page load
@@ -281,3 +319,9 @@ function splitVideoExtension(name) {
         : { base: normalizedName, ext: null };
 }
 //#endregion
+
+function isIOS() {
+    const ua = navigator.userAgent;
+    const isIPad = ua.includes('Macintosh') && navigator.maxTouchPoints > 1;
+    return /iPad|iPhone|iPod/.test(ua) || isIPad;
+}

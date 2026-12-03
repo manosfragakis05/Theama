@@ -12,9 +12,11 @@ import {
     getSubtitleSize,
     SUBTITLE_PRESETS,
 } from '../utils/subs-presets.js';
+
 import { selectFirstSource } from '../utils/auto-stream.js';
 import { showStreamPicker, submitStreamSource } from '../user-addons/scraper-renderer.js';
 import { loadAllAddonsParallel } from '../user-addons/scrapers.js';
+
 const STORAGE_KEY = 'theama:subtitle-preset';
 
 export let art = null;
@@ -60,23 +62,31 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
     // CONTAINER DETECTION
     //======================
 
-    let container = localFileObject ? (localFileObject.type ?? null) : await detectContainer(url);
+    let container = localFileObject?.type || null;
+
     if (!isCurrentPlayback()) return;
-    if (!container && !localFileObject) {
+
+    // Resolve TorBox requestdl links to the direct CDN URL via the proxy
+    if (!localFileObject) {
         try {
-            // Resolve redirects through the proxy when browser CORS hides the file headers.
             const response = await smartFetch(url, { proxyMode: 'resolve' });
             const result = await response.json();
-            if (generation !== playbackGeneration) return;
+            if (!isCurrentPlayback()) return;
+
             if (response.ok && result.success && typeof result.data === 'string') {
                 url = result.data;
-                container = await detectContainer(url);
             }
         } catch (_) {
-            console.warn('Could not resolve the video container through the proxy.');
-            container = 'mkv';
+            console.warn('Could not resolve the TorBox link through the proxy.');
         }
     }
+    console.log(url);
+
+    // Detect the final URL for remote streams, including addon playback URLs.
+    if (!container) {
+        container = await detectContainer(url);
+    }
+    console.log(container);
 
     const isMkv = ['mkv', 'video/matroska', 'matroska', 'video/x-matroska'].includes(container);
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

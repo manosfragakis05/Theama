@@ -40,7 +40,7 @@ export default {
       const mappingId = anilistIdParam || tmdbIdParam;
 
       if (!mappingId || !/^\d+$/.test(mappingId) || !Number.isSafeInteger(Number(mappingId))
-          || Number(mappingId) <= 0 || (tmdbIdParam && anilistIdParam)) {
+        || Number(mappingId) <= 0 || (tmdbIdParam && anilistIdParam)) {
         return new Response(JSON.stringify({ error: 'Provide one positive tmdb_id or anilist_id query parameter.' }), {
           status: 400,
           headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }
@@ -234,7 +234,7 @@ async function readLimitedBody(message, maxBytes, status, signal) {
   if (!message.body) return new Uint8Array();
   const reader = message.body.getReader();
   const abortRead = () => {
-    reader.cancel(signal.reason).catch(() => {});
+    reader.cancel(signal.reason).catch(() => { });
   };
   signal.addEventListener('abort', abortRead, { once: true });
   const chunks = [];
@@ -350,7 +350,6 @@ async function fetchProxy(request, rawUrl, mode) {
     const visited = new Set();
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       if (mode === 'resolve' && isTorbox && target.pathname === '/v1/api/torrents/requestdl') {
-        target.searchParams.delete('redirect');
         target.searchParams.set('zip', 'false');
       }
       if (visited.has(target.href)) throw new ProxyError(502, 'Upstream redirect loop.');
@@ -383,7 +382,7 @@ async function fetchProxy(request, rawUrl, mode) {
         return jsonResponse(null, upstream.status === 204 ? 200 : upstream.status);
       }
       if (contentType && contentType !== 'text/plain'
-          && !/^application\/(?:json|[a-z0-9!#$&^_.+-]+\+json)$/.test(contentType)) {
+        && !/^application\/(?:json|[a-z0-9!#$&^_.+-]+\+json)$/.test(contentType)) {
         await upstream.body?.cancel();
         // Providers can return HTML block/rate-limit pages to Cloudflare IPs.
         // Preserve the failure status without serving their HTML on our origin.

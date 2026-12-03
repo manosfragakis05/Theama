@@ -1,8 +1,6 @@
 import { showToast, smartFetch } from "../services/config";
-import { showStreamPicker, submitStreamSource } from "../user-addons/scraper-renderer.js";
-import { getAddonStreams, loadAllAddonsParallel } from "../user-addons/scrapers";
+import { getAddonStreams } from "../user-addons/scrapers";
 import { getCurrentUserSettings } from "../user-data/user-settings";
-import { getMediaDurationMinutes, selectFirstSource } from "./auto-stream.js";
 
 //#region Sources
 export async function getPlayableSource(episode) {
@@ -23,38 +21,39 @@ export async function getPlayableSource(episode) {
         || ids.find(value => typeof value === 'string' && value.startsWith('tt'))
         || ids.find(value => value != null && value !== '') || episode.tmdbId;
 
-    const hasAccountIds = Number.isSafeInteger(Number(episode.tid)) && Number(episode.tid) > 0
-        && Number.isSafeInteger(Number(episode.fid)) && episode.fid != null && Number(episode.fid) >= 0;
-
     // An add-on item without a file ID must resolve its exact episode, not the first file in a pack.
-    const needsAddonLookup = episode.sourceType === 'addon' && episode.fid == null;
 
-    if (key && (hash || hasAccountIds) && !needsAddonLookup) {
-        const torrent = hash ? await getTorboxTorrentFromHash(hash, episode.fid == null)
-            : { id: episode.tid, torboxType: episode.torboxType, download_finished: true };
+    if (key && hash) {
+        const torrent = await getTorboxTorrentFromHash(hash, true);
+
         if (!torrent?.download_finished) {
-            if (url) return url;
             throw new Error('This source is not ready in TorBox yet.');
         }
+
         const fileId = episode.fid ?? getFirstVideoFile(torrent);
+
         if (fileId == null) throw new Error('No playable file was found in this source.');
+        
         const isUsenet = torrent.torboxType === 'usenet';
+
         const params = new URLSearchParams({
             token: key,
             [isUsenet ? 'usenet_id' : 'torrent_id']: String(torrent.id),
-            file_id: String(fileId), redirect: 'true'
+            file_id: String(fileId)
         });
+        
         return `https://api.torbox.app/v1/api/${isUsenet ? 'usenet' : 'torrents'}/requestdl?${params}`;
     }
 
-    if (id && type && (hash || episode.sourceType === 'addon')) {
+    // No torbox but hash
+    if (id && type && hash) {
         let targetStream;
         const hashes = hash ? [hash] : episode.sourceHashes || [];
         try {
             await getAddonStreams(type, id, episode.seasonNumber, episode.episodeNumber, streams => {
                 targetStream = streams.find(stream => typeof stream.url === 'string'
-                    && (hashes.some(hash => getStreamHash(stream)?.toLowerCase() === hash.toLowerCase())
-                        || (!hashes.length && stream.url === url)));
+                    && hashes.some(hash => getStreamHash(stream)?.toLowerCase() === hash.toLowerCase()));
+
                 return Boolean(targetStream);
             });
         } catch (error) {
@@ -62,7 +61,10 @@ export async function getPlayableSource(episode) {
         }
         if (targetStream?.url) return targetStream.url;
     }
+
+    // Url source
     if (url) return url;
+    
     throw new Error('This episode source is no longer available.');
 }
 
