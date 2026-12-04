@@ -11,7 +11,6 @@ import { getCurrentUserSettings, saveTorboxKey, deleteTorboxKey, shouldPlayOnAdd
 
 import { mediaStore } from '../api.js';
 
-import { fetchLibrary } from '../pages/library.js';
 import { addToAppLibrary } from '../pages/app-library.js';
 
 import { requestTorboxDeviceCode, waitForTorboxDeviceToken } from './torbox-device-auth.js';
@@ -95,7 +94,6 @@ async function startTorboxPairing() {
         cancelTorboxPairing();
         checkAuth();
         showToast('TorBox connected successfully.', 'success');
-        fetchLibrary();
     } catch (error) {
         if (pairingController !== controller) return;
         const message = controller.signal.aborted && controller.signal.reason instanceof Error
@@ -134,7 +132,6 @@ export async function authenticateTorboxUser() {
 
         checkAuth();
         if (!key) return;
-        fetchLibrary();
 
         return;
     }
@@ -156,8 +153,6 @@ export async function authenticateTorboxUser() {
             }
 
             input.value = '';
-
-            fetchLibrary();
 
         } else {
             throw new Error(data.detail || "Invalid API Key");

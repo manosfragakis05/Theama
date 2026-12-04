@@ -20,7 +20,7 @@ export function goHome() {
     stopPlayback();
 
     returnToMyProfile();
-    
+
     document.getElementById('player-wrapper').classList.add('hidden');
     switchTab('home-page');
 }
@@ -61,8 +61,6 @@ function handlePageSpecificLogic(pageId) {
         case 'library-page':
             if (document.getElementById('library-tab').getAttribute('aria-selected') === 'true') {
                 loadAppLibrary();
-            } else {
-                fetchLibrary();
             }
             break;
         case 'discover-page':
@@ -109,8 +107,7 @@ export function handleSearch(event) {
     }
 }
 
-export function toggleSidebar()
-{
+export function toggleSidebar() {
     const sidebar = document.getElementById('desktop-sidebar');
     sidebar.classList.toggle('collapsed');
 }
