@@ -27,6 +27,21 @@ let saveActiveProgress = null;
 let activeObjectUrl = null;
 let progressSave = Promise.resolve();
 
+// OPFS files can have an empty file.type, so read the container from the bytes
+async function getLocalContainer(file) {
+    const name = file.name.toLowerCase();
+    try {
+        const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+        // EBML magic: Matroska / WebM
+        if (head[0] === 0x1A && head[1] === 0x45 && head[2] === 0xDF && head[3] === 0xA3) {
+            return name.endsWith('.webm') ? 'webm' : 'mkv';
+        }
+        // 'ftyp' at offset 4: MP4 / MOV
+        if (head[4] === 0x66 && head[5] === 0x74 && head[6] === 0x79 && head[7] === 0x70) return 'mp4';
+    } catch { }
+    return name.endsWith('.mkv') ? 'mkv' : null;
+}
+
 //#region Player
 export async function startPlayer(url, name, localFileObject = null, media = null, playback = null) {
     if (playback && !playback.isCurrent()) return;
@@ -63,6 +78,7 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
     //======================
 
     let container = localFileObject?.type || null;
+    if (!container && localFileObject) container = await getLocalContainer(localFileObject);
 
     if (!isCurrentPlayback()) return;
 
@@ -80,6 +96,7 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
             console.warn('Could not resolve the TorBox link through the proxy.');
         }
     }
+
 
     // Detect the final URL for remote streams, including addon playback URLs.
     if (!container) {

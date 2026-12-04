@@ -157,8 +157,6 @@ function createDownloadedCard(template, fileEntry, file, thumbnailUrl, { onRemov
     }
 
     const playFile = () => {
-        console.log(fileEntry);
-        console.log(file);
         startPlayer(URL.createObjectURL(file), file.name, file, fileEntry);
     };
     card.addEventListener('click', playFile);

@@ -77,12 +77,12 @@ export async function triggerMediaDownload(mediaObject, onProgress) {
         console.log(support);
 
         if (support.canCreateWritable) {
-            await downloadToOPFS(source, mediaObject, onProgress);
-        } else if (support.createSyncAccessHandle) {
             await downloadToOPFSWithWorker(source, mediaObject, onProgress);
-        } else {
-            throw new Error('This browser does not support OPFS writing in this context.');
-        }
+        } //else if (support.createSyncAccessHandle) {
+        //    await downloadToOPFS(source, mediaObject, onProgress);
+        //} else {
+        //    throw new Error('This browser does not support OPFS writing in this context.');
+        //}
 
     } catch (error) {
         console.error('Download error:', error);
