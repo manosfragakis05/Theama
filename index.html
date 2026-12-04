@@ -1472,16 +1472,6 @@
         </nav>
     </div>
 
-    <div id="trakt-modal" class="hidden fixed inset-0 z-50 bg-black/90 flex flex-col justify-center p-6 text-center">
-        <h2 class="text-2xl font-bold text-blue-500 mb-4">Connect Trakt</h2>
-        <p class="text-slate-400 mb-6">Enter this code at <br><span
-                class="text-white font-bold">trakt.tv/activate</span></p>
-        <div id="trakt-code"
-            class="text-4xl font-mono font-bold text-white mb-8 tracking-widest bg-slate-800 p-4 rounded-lg select-all">
-            ...</div>
-        <button onclick="closeTraktModal()" class="text-slate-500 hover:text-white">Cancel</button>
-    </div>
-
     <div id="file-picker"
         class="hidden fixed inset-0 z-[100] h-[100dvh] overflow-y-auto overscroll-none bg-slate-900 custom-scrollbar"
         role="dialog" aria-modal="true" aria-label="Media files">
@@ -1499,7 +1489,7 @@
             class="pointer-events-none absolute inset-x-0 top-0 h-auto w-full [&:not([src])]:hidden">
 
         <div
-            class="max-w-7xl mx-auto px-4 sm:px-6 relative z-10 bg-transparent pt-[25vh] md:pt-[35vh] pb-[max(5rem,env(safe-area-inset-bottom))]">
+            class="max-w-7xl mx-auto lg:mx-0 px-4 sm:px-6 relative z-10 bg-transparent pt-[25vh] md:pt-[35vh] pb-[max(5rem,env(safe-area-inset-bottom))]">
             <div class="flex flex-col md:flex-row gap-8 md:gap-12 items-center md:items-start">
                 <div
                     class="shrink-0 w-[60vw] sm:w-[220px] md:w-[260px] lg:w-[320px] aspect-[2/3] relative rounded-2xl overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.5)] border border-slate-700/50 bg-slate-800">
@@ -1524,11 +1514,11 @@
                         <div id="picker-actions" role="group" aria-label="Playback and queue options"
                             class="flex min-w-0 flex-wrap items-center justify-center gap-3 md:justify-start">
                             <button id="picker-play-btn" type="button"
-                                class="inline-flex min-h-12 flex-none items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-[15px] font-medium leading-5 tracking-normal text-slate-100 antialiased shadow-lg shadow-black/10 transition-colors hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 cursor-pointer sm:px-5">
+                                class="inline-flex min-h-12 flex-none cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-r from-blue-700 to-blue-600 px-4 py-3 text-[15px] font-medium leading-5 tracking-normal text-white antialiased shadow-lg shadow-black/10 transition-[filter,transform] duration-200 ease-out hover:brightness-110 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 sm:px-5">
                                 <span>Play</span>
                             </button>
                             <button id="picker-shuffle-btn" type="button"
-                                class="inline-flex min-h-12 flex-none items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-[15px] font-medium leading-5 tracking-normal text-slate-100 antialiased shadow-lg shadow-black/10 transition-colors hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 cursor-pointer sm:px-5">
+                                class="inline-flex min-h-12 flex-none cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-r from-blue-700 to-blue-600 px-4 py-3 text-[15px] font-medium leading-5 tracking-normal text-white antialiased shadow-lg shadow-black/10 transition-[filter,transform] duration-200 ease-out hover:brightness-110 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 sm:px-5">
                                 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true" focusable="false"
                                     fill="none" stroke="currentColor">
                                     <use href="#icon-shuffle"></use>
@@ -1536,7 +1526,7 @@
                                 <span>Shuffle</span>
                             </button>
                             <button id="picker-queue-btn" type="button" title="Add Series to Queue"
-                                class="inline-flex min-h-12 flex-none items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-[15px] font-medium leading-5 tracking-normal text-slate-100 antialiased shadow-lg shadow-black/10 transition-colors hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 cursor-pointer sm:px-5">
+                                class="inline-flex min-h-12 flex-none cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-r from-blue-700 to-blue-600 px-4 py-3 text-[15px] font-medium leading-5 tracking-normal text-white antialiased shadow-lg shadow-black/10 transition-[filter,transform] duration-200 ease-out hover:brightness-110 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 sm:px-5">
                                 <svg class="w-4 h-4 shrink-0" aria-hidden="true" focusable="false" fill="none"
                                     stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -1571,13 +1561,13 @@
                         class="relative flex min-w-0 max-w-[45%] shrink-0 items-center border-r border-slate-700 pr-3 pb-2 empty:hidden">
                     </div>
                     <div id="library-torrent-select" role="group" aria-label="Source"
-                        class="hidden draggable-row flex min-w-0 flex-1 items-center gap-2 overflow-x-auto custom-scrollbar overscroll-x-contain pb-2 cursor-grab active:cursor-grabbing select-none">
+                        class="hidden draggable-row flex min-w-0 flex-1 items-center gap-2 overflow-x-auto custom-scrollbar overscroll-x-contain pb-2 cursor-grab active:cursor-grabbing select-none lg:w-[calc(100vw-3rem)] lg:max-w-none lg:flex-none">
                     </div>
                 </div>
                 <div id="picker-source-details" role="group" aria-label="Source details"
                     class="mb-6 flex min-w-0 flex-wrap items-center gap-2 empty:hidden"></div>
                 <div id="picker-list"
-                    class="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4 auto-rows-max content-start">
+                    class="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4 auto-rows-max content-start lg:w-[calc(100vw-3rem)]">
                 </div>
             </section>
         </div>
@@ -1606,7 +1596,7 @@
                 tabindex="-1" role="list" aria-label="Files and episodes">
                 <!-- Clone this card within its group row. Use data-artwork="poster" for portrait artwork. -->
                 <article data-artwork="thumbnail" role="listitem"
-                    class="picker-episode-card group relative flex w-48 min-w-0 flex-none flex-col rounded-xl cursor-pointer md:w-64 data-[artwork=poster]:w-40 md:data-[artwork=poster]:w-48">
+                    class="picker-episode-card group relative flex w-48 min-w-0 flex-none flex-col rounded-xl cursor-pointer md:w-64 lg:w-72 data-[artwork=poster]:w-40 md:data-[artwork=poster]:w-48 lg:data-[artwork=poster]:w-56">
                     <div
                         class="picker-episode-artwork relative aspect-video w-full shrink-0 overflow-hidden rounded-xl bg-slate-900 group-data-[artwork=poster]:aspect-[2/3]">
                         <img loading="lazy" draggable="false"
@@ -1691,7 +1681,7 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M12 4v16m8-8H4" />
                             </svg>
-                            Queue episode
+                            Queue
                         </button>
                     </div>
                 </article>

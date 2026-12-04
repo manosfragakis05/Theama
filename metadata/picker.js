@@ -407,11 +407,11 @@ async function preProcessEpisodeTorrentData(videoFiles, fallbackShowName = 'Seas
 
     const groupLabels = {
         'TV': (label) => `${label}`,
-        'Movie': (label) => `🎥 ${label} - Movies`,
-        'OVA': (label) => `⭐ ${label} - OVAs`,
-        'Special': (label) => `⭐ ${label} - Specials`,
-        'Theme': (label) => `🎵 ${label} - Openings & Endings`,
-        'Trailer': (label) => `🎬 ${label} - Trailers & Extras`
+        'Movie': (label) => `${label} - Movies`,
+        'OVA': (label) => `${label} - OVAs`,
+        'Special': (label) => `${label} - Specials`,
+        'Theme': (label) => `${label} - Openings & Endings`,
+        'Trailer': (label) => `${label} - Trailers & Extras`
     };
 
     // Parse all files once before grouping
@@ -810,13 +810,13 @@ function preparePickerGroups(franchiseGroups, { title: cleanName = '', tmdbId = 
                 const finalCardTitle = displayTitle || originalFile?.short_name || originalFile?.name.split(/[\\/]/).at(-1)
                     || fileObj.fileTitle || `Episode ${displayEpisode}`;
                 const badgeText = isThemeFile
-                    ? `🎵 ${fileTypeLabel || 'Theme'}`
+                    ? `${fileTypeLabel || 'Theme'}`
                     : isExtra
-                        ? `🎬 ${fileTypeLabel || 'Trailer'}`
+                        ? `${fileTypeLabel || 'Trailer'}`
                         : isOvaFile
-                            ? `⭐ ${fileTypeLabel || fileType}`
+                            ? `${fileTypeLabel || fileType}`
                             : isMovieFile
-                                ? `🎥 ${fileTypeLabel || 'Movie'}`
+                                ? `${fileTypeLabel || 'Movie'}`
                                 : `Episode ${displayEpisode}`;
 
                 const fileSize = isUrl || sourceTorrent?.addonMedia || !Number.isFinite(originalFile?.size)
@@ -1252,7 +1252,11 @@ function renderPickerView({ title, seasons, getSeason, onPlay, onShuffle, onQueu
     pickerHeaderListeners = new AbortController();
     const headerListenerOptions = { signal: pickerHeaderListeners.signal };
 
-    listElement.addEventListener('scroll', closeEpisodeMenus, { passive: true, signal: pickerHeaderListeners.signal });
+    document.addEventListener('scroll', closeEpisodeMenus, {
+        capture: true,
+        passive: true,
+        signal: pickerHeaderListeners.signal
+    });
 
     window.addEventListener('resize', closeEpisodeMenus, { signal: pickerHeaderListeners.signal });
     window.addEventListener(ACTIVE_DOWNLOAD_PROGRESS_EVENT, ({ detail: { downloadId, progress } }) => {
@@ -1293,7 +1297,6 @@ function renderPickerView({ title, seasons, getSeason, onPlay, onShuffle, onQueu
         groupElement.setAttribute('aria-label', group.title);
         row.setAttribute('aria-label', group.title);
         row.replaceChildren();
-        row.addEventListener('scroll', closeEpisodeMenus, { passive: true });
 
         group.episodes.forEach(episode => {
             const card = cardTemplate.cloneNode(true);
@@ -1326,7 +1329,9 @@ function renderPickerView({ title, seasons, getSeason, onPlay, onShuffle, onQueu
                 progressBar.setAttribute('aria-valuenow', String(Math.round(episode.progressPercent)));
                 card.querySelector('.picker-episode-progress-fill').style.width = `${episode.progressPercent}%`;
             }
-            if (episode.thumbnail) card.querySelector('img').src = episode.thumbnail;
+            const thumbnail = card.querySelector('img');
+            thumbnail.style.setProperty('-webkit-touch-callout', 'none');
+            if (episode.thumbnail) thumbnail.src = episode.thumbnail;
 
             const optionsMenu = card.querySelector('.picker-episode-menu');
             optionsMenu.id = `picker-episode-actions-${crypto.randomUUID()}`;
@@ -1367,9 +1372,13 @@ function renderPickerView({ title, seasons, getSeason, onPlay, onShuffle, onQueu
                         const menu = optionsMenu.getBoundingClientRect();
                         const left = Math.max(8, Math.min(pressX,
                             document.documentElement.clientWidth - menu.width - 8));
-                        const below = pressY + 12;
-                        const top = below + menu.height <= window.innerHeight - 8
-                            ? below : Math.max(8, pressY - menu.height - 12);
+                        const viewportHeight = window.innerHeight;
+                        const openAbove = pressY >= viewportHeight / 2;
+                        const preferredTop = openAbove
+                            ? pressY - menu.height - 12
+                            : pressY + 12;
+                        const maxTop = Math.max(8, viewportHeight - menu.height - 8);
+                        const top = Math.min(Math.max(8, preferredTop), maxTop);
                         optionsMenu.style.left = `${left}px`;
                         optionsMenu.style.top = `${top}px`;
                     });
