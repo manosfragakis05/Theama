@@ -225,7 +225,11 @@ async function downloadToOPFS(source, mediaObject, onProgress) {
         throw error;
     }
 
-    await cacheThumbnail(mediaFolder, mediaObject.thumbnail, relativeFileName);
+    try {
+        await cacheThumbnail(mediaFolder, mediaObject.thumbnail, relativeFileName);
+    } catch (error) {
+        console.warn('Could not cache thumbnail:', error);
+    }
 
     return {
         root,
@@ -251,7 +255,9 @@ async function cacheThumbnail(showFolder, thumbnailSource, relativeFileName, wri
         image.src = thumbnailSource;
         await image.decode();
         validUrl = thumbnailSource;
-        storeThumbnailInCache(validUrl);
+        storeThumbnailInCache(validUrl).catch(error => {
+            console.warn('Could not store thumbnail in cache:', error);
+        });
     } catch (error) {
         console.warn(`Failed loading thumbnail for "${relativeFileName}":`, error);
         return null;
@@ -274,7 +280,7 @@ async function cacheThumbnail(showFolder, thumbnailSource, relativeFileName, wri
 
     const metadataText = JSON.stringify(metadata, null, 2);
     if (writeMethod === 'worker') {
-        await writeTextWithWorker(metaHandle, metadataText);
+        await writeTextWithWorker(showFolder.name, 'metadata.json', metadataText);
     } else {
         const writer = await metaHandle.createWritable();
         await writer.write(metadataText);
@@ -316,9 +322,16 @@ const EXT_BY_MIME = {
     'video/x-ms-wmv': '.wmv',
 };
 const VIDEO_EXT_RE = /\.(mp4|m4v|mkv|webm|mov|qt|avi|ts|m2ts|mts|mpeg|mpg|ogg|ogv|flv|asf|wmv)$/i;
+// Error pages, JSON/XML answers and playlists: never a direct video file, whatever the URL looks like
+const NON_VIDEO_TYPE_RE = /^text\/|json|xml|mpegurl|dash/i;
 
 function guessExtension(response, source) {
     const type = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() ?? '';
+
+    // Addon playback URLs usually have no extension, so the URL is not proof of a video
+    if (NON_VIDEO_TYPE_RE.test(type)) {
+        throw new Error('Source is not a direct video file.');
+    }
 
     if (EXT_BY_MIME[type]) return EXT_BY_MIME[type];
 
@@ -327,9 +340,6 @@ function guessExtension(response, source) {
         if (match) return match[0].toLowerCase();
     } catch { }
 
-    if (type.startsWith('text/') || type.includes('mpegurl') || type.includes('dash')) {
-        throw new Error('Source is not a direct video file.');
-    }
     return null;
 }
 
@@ -366,52 +376,53 @@ async function downloadToOPFSWithWorker(source, mediaObject, onProgress) {
     const rawName = `${episodePrefix}${mediaObject.title || mediaObject.fileName || displayName}`;
     const { base, ext: nameExt } = splitVideoExtension(rawName.trim());
     const fileNameExt = splitVideoExtension(String(mediaObject.fileName || '').trim()).ext;
-    const { mediaFolderName, seasonFolderName } = resolveMediaPath(mediaObject);
-    const { mediaFolder, targetFolder } = await ensureDirectories({ mediaFolderName, seasonFolderName });
 
+    // Validation only, no OPFS calls. Folders are created inside the worker,
+    // after the fetch succeeded, so a failed request leaves nothing behind.
+    const { mediaFolderName, seasonFolderName } = resolveMediaPath(mediaObject);
+
+    // Only plain strings go to the worker (no FileSystem handles): handle cloning
+    // via postMessage is not reliable in every browser, notably Safari.
     const { fileName } = await createWebWorker({
-        source,
-        targetFolder,
+        source: new URL(source, location.href).href, // a blob: worker cannot resolve relative URLs
+        mediaFolderName,
+        seasonFolderName,
         base: cleanSegment(base.replace(/[.\s]+$/g, '')) || '_',
         nameExt,
         fileNameExt,
     }, onProgress);
+
     const relativeFileName = seasonFolderName
         ? `${mediaFolderName}/${seasonFolderName}/${fileName}`
         : `${mediaFolderName}/${fileName}`;
-    await cacheThumbnail(mediaFolder, mediaObject.thumbnail, relativeFileName, 'worker');
+
+    // The video is saved at this point; a thumbnail problem must not turn that into an error.
     onDownloadFinish();
+    try {
+        const { mediaFolder } = await ensureDirectories({ mediaFolderName, seasonFolderName });
+        await cacheThumbnail(mediaFolder, mediaObject.thumbnail, relativeFileName, 'worker');
+    } catch (error) {
+        console.warn('Could not cache thumbnail:', error);
+    }
 }
 
 async function createWebWorker(download, onProgress) {
+    // Shared constants are injected so the worker and the main thread use one definition.
     const workerCode = `
-        const EXT_BY_MIME = {
-            'video/mp4': '.mp4',
-            'video/webm': '.webm',
-            'video/x-matroska': '.mkv',
-            'video/matroska': '.mkv',
-            'application/x-matroska': '.mkv',
-            'video/quicktime': '.mov',
-            'video/x-m4v': '.m4v',
-            'application/mp4': '.mp4',
-            'video/x-msvideo': '.avi',
-            'video/mp2t': '.ts',
-            'video/mpeg': '.mpeg',
-            'video/ogg': '.ogv',
-            'application/ogg': '.ogv',
-            'video/x-flv': '.flv',
-            'video/x-ms-asf': '.asf',
-            'video/x-ms-wmv': '.wmv',
-        };
-        const VIDEO_EXT_RE = /\\.(mp4|m4v|mkv|webm|mov|qt|avi|ts|m2ts|mts|mpeg|mpg|ogg|ogv|flv|asf|wmv)$/i;
+        const EXT_BY_MIME = ${JSON.stringify(EXT_BY_MIME)};
+        const VIDEO_EXT_RE = new RegExp(${JSON.stringify(VIDEO_EXT_RE.source)}, 'i');
+        const NON_VIDEO_TYPE_RE = new RegExp(${JSON.stringify(NON_VIDEO_TYPE_RE.source)}, 'i');
 
         self.onmessage = async ({ data }) => {
             let reader;
             let accessHandle;
+            let targetFolder;
             let fileName;
             let existed = true;
+            let fileWasTruncated = false;
             try {
-                const { source, targetFolder, base, nameExt, fileNameExt } = data;
+                const { source, mediaFolderName, seasonFolderName, base, nameExt, fileNameExt } = data;
+
                 const response = await fetch(source);
                 if (!response.ok || !response.body) {
                     throw new Error('Download failed (HTTP ' + response.status + ').');
@@ -419,19 +430,28 @@ async function createWebWorker(download, onProgress) {
 
                 const type = (response.headers.get('Content-Type') || '')
                     .split(';')[0].trim().toLowerCase();
+                if (NON_VIDEO_TYPE_RE.test(type)) {
+                    throw new Error('Source is not a direct video file.');
+                }
+
                 let sourceExt = EXT_BY_MIME[type] || null;
                 if (!sourceExt) {
                     try {
-                        const match = new URL(source, self.location.href).pathname.match(VIDEO_EXT_RE);
+                        const match = new URL(source).pathname.match(VIDEO_EXT_RE);
                         if (match) sourceExt = match[0].toLowerCase();
                     } catch {}
-                }
-                if (!sourceExt && (type.startsWith('text/') || type.includes('mpegurl') || type.includes('dash'))) {
-                    throw new Error('Source is not a direct video file.');
                 }
 
                 const extension = sourceExt || fileNameExt || nameExt || '.mkv';
                 fileName = base + extension;
+
+                // Only now touch OPFS
+                const root = await navigator.storage.getDirectory();
+                targetFolder = await root.getDirectoryHandle(mediaFolderName, { create: true });
+                if (seasonFolderName) {
+                    targetFolder = await targetFolder.getDirectoryHandle(seasonFolderName, { create: true });
+                }
+
                 try {
                     await targetFolder.getFileHandle(fileName);
                 } catch {
@@ -440,6 +460,7 @@ async function createWebWorker(download, onProgress) {
                 const fileHandle = await targetFolder.getFileHandle(fileName, { create: true });
                 accessHandle = await fileHandle.createSyncAccessHandle();
                 accessHandle.truncate(0);
+                fileWasTruncated = true;
 
                 const total = Number(response.headers.get('Content-Length')) || null;
                 reader = response.body.getReader();
@@ -461,33 +482,38 @@ async function createWebWorker(download, onProgress) {
                     }
                     received += value.byteLength;
 
-                    const percent = total ? Math.floor((received / total) * 100) : null;
+                    const percent = total ? Math.min(100, Math.floor((received / total) * 100)) : null;
                     if (percent !== null && percent !== lastPercent) {
                         self.postMessage({ progress: percent });
                         lastPercent = percent;
                     }
                 }
 
+                if (received === 0) {
+                    throw new Error('The video source returned an empty file.');
+                }
+
                 accessHandle.flush();
                 accessHandle.close();
                 accessHandle = null;
+                if (total && lastPercent !== 100) self.postMessage({ progress: 100 });
                 self.postMessage({ complete: true, fileName });
             } catch (error) {
                 reader?.cancel().catch(() => {});
                 try {
-                    accessHandle?.close();
+                    accessHandle?.close(); // must be closed before removeEntry
                 } catch {}
                 accessHandle = null;
-                if (fileName && !existed) {
+                if (targetFolder && fileName && (!existed || fileWasTruncated)) {
                     try {
-                        await data.targetFolder.removeEntry(fileName);
+                        await targetFolder.removeEntry(fileName);
                     } catch {}
                 }
-                self.postMessage({ error: error.message || 'Could not save this download.' });
-            } finally {
-                try {
-                    accessHandle?.close();
-                } catch {}
+                self.postMessage({
+                    error: error?.name === 'QuotaExceededError'
+                        ? 'Not enough storage space for this download.'
+                        : (error?.message || 'Could not save this download.'),
+                });
             }
         };
     `;
@@ -501,7 +527,8 @@ async function createWebWorker(download, onProgress) {
                 else if (data?.progress !== undefined) onProgress?.(data.progress);
                 else if (data?.complete) resolve(data);
             };
-            worker.onerror = event => reject(new Error(event.message));
+            worker.onmessageerror = () => reject(new Error('Could not read a message from the download worker.'));
+            worker.onerror = event => reject(new Error(event.message || 'The download worker crashed.'));
             worker.postMessage(download);
         });
     } finally {
@@ -510,12 +537,18 @@ async function createWebWorker(download, onProgress) {
     }
 }
 
-async function writeTextWithWorker(fileHandle, text) {
+// Safari has no createWritable, so metadata.json is written through a sync access handle too.
+// Takes names, not handles, and re-opens the file inside the worker.
+async function writeTextWithWorker(folderName, fileName, text) {
     const workerCode = `
-        self.onmessage = async ({ data: { fileHandle, text } }) => {
+        self.onmessage = async ({ data: { folderName, fileName, text } }) => {
             let accessHandle;
             try {
+                const root = await navigator.storage.getDirectory();
+                const folder = await root.getDirectoryHandle(folderName);
+                const fileHandle = await folder.getFileHandle(fileName, { create: true });
                 accessHandle = await fileHandle.createSyncAccessHandle();
+
                 const bytes = new TextEncoder().encode(text);
                 accessHandle.truncate(0);
 
@@ -534,11 +567,7 @@ async function writeTextWithWorker(fileHandle, text) {
                 try {
                     accessHandle?.close();
                 } catch {}
-                self.postMessage({ error: error.message || 'Could not save thumbnail metadata.' });
-            } finally {
-                try {
-                    accessHandle?.close();
-                } catch {}
+                self.postMessage({ error: error?.message || 'Could not save thumbnail metadata.' });
             }
         };
     `;
@@ -551,11 +580,13 @@ async function writeTextWithWorker(fileHandle, text) {
                 if (data?.error) reject(new Error(data.error));
                 else if (data?.complete) resolve();
             };
-            worker.onerror = event => reject(new Error(event.message));
-            worker.postMessage({ fileHandle, text });
+            worker.onmessageerror = () => reject(new Error('Could not read a message from the metadata worker.'));
+            worker.onerror = event => reject(new Error(event.message || 'The metadata worker crashed.'));
+            worker.postMessage({ folderName, fileName, text });
         });
     } finally {
         worker.terminate();
         URL.revokeObjectURL(workerUrl);
     }
 }
+//#endregion
