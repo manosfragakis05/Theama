@@ -1662,8 +1662,8 @@
                             <p class="picker-episode-download-progress peer order-2 hidden"
                                 aria-live="polite"></p>
                             <span class="order-1 hidden peer-[:not(.hidden)]:inline">Downloading</span>
-                            <button type="button"
-                                class="order-3 hidden peer-[:not(.hidden)]:inline-flex items-center justify-center rounded p-1 text-slate-400 hover:bg-slate-700 hover:text-white"
+                            <button type="button" data-action="cancel-download"
+                                class="pointer-events-auto order-3 hidden peer-[:not(.hidden)]:inline-flex items-center justify-center rounded p-1 text-slate-400 hover:bg-slate-700 hover:text-white"
                                 aria-label="Cancel download" title="Cancel download">
                                 <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                     aria-hidden="true">
@@ -2357,15 +2357,6 @@
                     <div class="flex justify-between items-center mb-1">
                         <span class="library-type text-white font-bold text-xs truncate drop-shadow-md"></span>
                         <div class="flex items-center action-buttons">
-                            <button data-action="download"
-                                class="text-blue-400 hover:text-blue-300 p-1 bg-black/50 rounded-full transition z-10 w-8 h-8 flex items-center justify-center backdrop-blur-sm mr-2"
-                                title="Download">
-                                <svg style="width:22px;height:22px;margin-top:2px;" fill="none" stroke="currentColor"
-                                    viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
-                                </svg>
-                            </button>
                             <button data-action="delete"
                                 class="text-red-500 hover:text-red-400 p-1 bg-black/50 rounded-full transition z-10 w-8 h-8 flex items-center justify-center backdrop-blur-sm"
                                 title="Delete from library">

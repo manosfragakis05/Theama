@@ -8,11 +8,6 @@ export function createLibraryCard( title, poster, mediaText = "Series", size ) {
     image.alt = title;
 
     card.querySelector('.library-type').textContent = mediaText;
-    if(mediaText == "Movie" || mediaText == "Single Episode") {
-        card.querySelector('[data-action="download"]').classList.remove('hidden');
-    } else {
-        card.querySelector('[data-action="download"]').classList.add('hidden');
-    }
 
     image.addEventListener('error', () => {
         image.classList.add('hidden');

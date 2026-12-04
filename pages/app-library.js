@@ -307,7 +307,6 @@ export function renderAppLibrary(items) {
             mediaText,
         );
 
-        if (!hashes.length || url) card.querySelector('[data-action="download"]').classList.add('hidden');
         if (url || !hashes.length || isPacked) {
             const badge = card.querySelector('.library-size');
             badge.textContent = isPacked ? `${media.sources.length} SOURCES` : url ? 'PLAYBACK URL' : 'No source found';

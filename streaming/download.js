@@ -5,6 +5,21 @@ import { getPlayableSource } from '../utils/streams.js';
 
 let persistRequested = false;
 export let storageSupport = {};
+export const activeDownloads = new Map();
+export const ACTIVE_DOWNLOAD_PROGRESS_EVENT = 'active-download-progress';
+// Fired once when a download stops for any reason: detail = { downloadId, outcome: 'completed' | 'cancelled' | 'failed' }
+export const ACTIVE_DOWNLOAD_END_EVENT = 'active-download-end';
+
+export function getActiveDownloadKey(mediaObject) {
+    const seasonNumber = mediaObject?.seasonNumber == null ? null : Number(mediaObject.seasonNumber);
+    const episodeNumber = mediaObject?.episodeNumber == null ? null : Number(mediaObject.episodeNumber);
+    return JSON.stringify([
+        mediaObject?.seriesTitle ?? '',
+        mediaObject?.id == null ? null : String(mediaObject.id),
+        seasonNumber,
+        episodeNumber,
+    ]);
+}
 
 async function checkOPFSSupport() {
     if (!navigator.storage?.getDirectory) {
@@ -44,6 +59,26 @@ async function checkOPFSSupport() {
     return storageSupport;
 }
 
+function createCancelError() {
+    return new DOMException('Download cancelled.', 'AbortError');
+}
+
+function throwIfCancelled(signal) {
+    if (signal?.aborted) throw createCancelError();
+}
+
+// Non-recursive removeEntry only succeeds on empty folders, so anything still in use is kept
+async function removeEmptyFolders({ mediaFolderName, seasonFolderName }) {
+    try {
+        const root = await navigator.storage.getDirectory();
+        if (seasonFolderName) {
+            const mediaFolder = await root.getDirectoryHandle(mediaFolderName);
+            await mediaFolder.removeEntry(seasonFolderName).catch(() => { });
+        }
+        await root.removeEntry(mediaFolderName).catch(() => { });
+    } catch { }
+}
+
 async function ensurePersistentStorage() {
     if (persistRequested || !navigator.storage?.persist) return;
     persistRequested = true; // only ask once per page load
@@ -60,14 +95,47 @@ async function ensurePersistentStorage() {
     }
 }
 
-export async function triggerMediaDownload(mediaObject, onProgress) {
+// Cancels an in-progress download and deletes everything it wrote
+export function cancelActiveDownload(mediaObject) {
+    activeDownloads.get(getActiveDownloadKey(mediaObject))?.controller.abort();
+}
+
+export async function triggerMediaDownload(mediaObject, onProgress, externalSignal) {
+    const downloadId = getActiveDownloadKey(mediaObject);
+    if (activeDownloads.has(downloadId)) {
+        showToast('This episode is already downloading.', 'info');
+        return;
+    }
+
+    // Every download owns its controller so cancelActiveDownload() works without the caller passing a signal
+    const controller = new AbortController();
+    const signal = controller.signal;
+    const abortFromOutside = () => controller.abort();
+    externalSignal?.addEventListener('abort', abortFromOutside, { once: true });
+    if (externalSignal?.aborted) controller.abort();
+
+    const downloadState = { mediaObject, progress: 0, controller };
+    activeDownloads.set(downloadId, downloadState);
+    let outcome = 'failed';
+    const reportProgress = progress => {
+        downloadState.progress = progress;
+        window.dispatchEvent(new CustomEvent(ACTIVE_DOWNLOAD_PROGRESS_EVENT, {
+            detail: { downloadId, progress },
+        }));
+        onProgress?.(progress);
+    };
+
     ensurePersistentStorage();
     try {
+        throwIfCancelled(signal);
+
         let source = await getPlayableSource(mediaObject);
         if (!source) throw new Error('Could not resolve a download source.');
+        throwIfCancelled(signal);
 
         const response = await smartFetch(source, { proxyMode: 'resolve' });
         const result = await response.json();
+        throwIfCancelled(signal);
 
         if (response.ok && result.success && typeof result.data === 'string') {
             source = result.data;
@@ -77,16 +145,32 @@ export async function triggerMediaDownload(mediaObject, onProgress) {
         console.log(storageSupport);
 
         if (storageSupport.canCreateWritable) {
-            await downloadToOPFS(source, mediaObject, onProgress);
-        } else if (support.createSyncAccessHandle) {
-            await downloadToOPFSWithWorker(source, mediaObject, onProgress);
+            await downloadToOPFS(source, mediaObject, reportProgress, signal);
+        } else if (storageSupport.createSyncAccessHandle) {
+            await downloadToOPFSWithWorker(source, mediaObject, reportProgress, signal);
         } else {
             throw new Error('This browser does not support OPFS writing in this context.');
         }
+        outcome = 'completed';
 
     } catch (error) {
+        if (error?.name === 'AbortError') {
+            outcome = 'cancelled';
+            // The download function already deleted its partial file; drop the folders it created
+            try { await removeEmptyFolders(resolveMediaPath(mediaObject)); } catch { }
+            showToast('Download cancelled.', 'info');
+            return;
+        }
         console.error('Download error:', error);
         showToast(error.message || 'Could not save this download.', 'error');
+    } finally {
+        externalSignal?.removeEventListener('abort', abortFromOutside);
+        if (activeDownloads.get(downloadId) === downloadState) {
+            activeDownloads.delete(downloadId);
+        }
+        window.dispatchEvent(new CustomEvent(ACTIVE_DOWNLOAD_END_EVENT, {
+            detail: { downloadId, outcome },
+        }));
     }
 }
 
@@ -132,7 +216,7 @@ async function ensureDirectories({ mediaFolderName, seasonFolderName }) {
 //#endregion
 
 //#region Create Writable
-async function downloadToOPFS(source, mediaObject, onProgress) {
+async function downloadToOPFS(source, mediaObject, onProgress, signal) {
     if (!source || !mediaObject?.id) {
         throw new Error('Missing source or media ID.');
     }
@@ -150,7 +234,7 @@ async function downloadToOPFS(source, mediaObject, onProgress) {
         ? `E${String(episode).padStart(2, '0')} - `
         : '';
 
-    const response = await fetch(source);
+    const response = await fetch(source, { signal });
     if (!response.ok || !response.body) {
         throw new Error(`Download failed (HTTP ${response.status}).`);
     }
@@ -356,7 +440,7 @@ function splitVideoExtension(name) {
 //#endregion
 
 //#region WebWorker
-async function downloadToOPFSWithWorker(source, mediaObject, onProgress) {
+async function downloadToOPFSWithWorker(source, mediaObject, onProgress, signal) {
     if (!source || !mediaObject?.id) {
         throw new Error('Missing source or media ID.');
     }
@@ -390,7 +474,7 @@ async function downloadToOPFSWithWorker(source, mediaObject, onProgress) {
         base: cleanSegment(base.replace(/[.\s]+$/g, '')) || '_',
         nameExt,
         fileNameExt,
-    }, onProgress);
+    }, onProgress, signal);
 
     const relativeFileName = seasonFolderName
         ? `${mediaFolderName}/${seasonFolderName}/${fileName}`
@@ -406,14 +490,22 @@ async function downloadToOPFSWithWorker(source, mediaObject, onProgress) {
     }
 }
 
-async function createWebWorker(download, onProgress) {
+async function createWebWorker(download, onProgress, signal) {
+    throwIfCancelled(signal);
     // Shared constants are injected so the worker and the main thread use one definition.
     const workerCode = `
         const EXT_BY_MIME = ${JSON.stringify(EXT_BY_MIME)};
         const VIDEO_EXT_RE = new RegExp(${JSON.stringify(VIDEO_EXT_RE.source)}, 'i');
         const NON_VIDEO_TYPE_RE = new RegExp(${JSON.stringify(NON_VIDEO_TYPE_RE.source)}, 'i');
 
+        const controller = new AbortController();
+        
         self.onmessage = async ({ data }) => {
+            if (data.cancel) {
+                controller.abort();
+                return;
+            }
+            
             let reader;
             let accessHandle;
             let targetFolder;
@@ -423,7 +515,7 @@ async function createWebWorker(download, onProgress) {
             try {
                 const { source, mediaFolderName, seasonFolderName, base, nameExt, fileNameExt } = data;
 
-                const response = await fetch(source);
+                const response = await fetch(source, { signal: controller.signal });
                 if (!response.ok || !response.body) {
                     throw new Error('Download failed (HTTP ' + response.status + ').');
                 }
@@ -509,6 +601,11 @@ async function createWebWorker(download, onProgress) {
                         await targetFolder.removeEntry(fileName);
                     } catch {}
                 }
+                // Report only after the cleanup above has finished
+                if (controller.signal.aborted) {
+                    self.postMessage({ cancelled: true });
+                    return;
+                }
                 self.postMessage({
                     error: error?.name === 'QuotaExceededError'
                         ? 'Not enough storage space for this download.'
@@ -519,19 +616,24 @@ async function createWebWorker(download, onProgress) {
     `;
     const workerUrl = URL.createObjectURL(new Blob([workerCode], { type: 'text/javascript' }));
     const worker = new Worker(workerUrl);
+    const requestCancel = () => worker.postMessage({ cancel: true });
+    signal?.addEventListener('abort', requestCancel, { once: true });
 
     try {
         return await new Promise((resolve, reject) => {
             worker.onmessage = ({ data }) => {
-                if (data?.error) reject(new Error(data.error));
+                if (data?.cancelled) reject(createCancelError());
+                else if (data?.error) reject(new Error(data.error));
                 else if (data?.progress !== undefined) onProgress?.(data.progress);
                 else if (data?.complete) resolve(data);
             };
             worker.onmessageerror = () => reject(new Error('Could not read a message from the download worker.'));
             worker.onerror = event => reject(new Error(event.message || 'The download worker crashed.'));
             worker.postMessage(download);
+            if (signal?.aborted) requestCancel();
         });
     } finally {
+        signal?.removeEventListener('abort', requestCancel);
         worker.terminate();
         URL.revokeObjectURL(workerUrl);
     }

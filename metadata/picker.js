@@ -18,7 +18,10 @@ import {
 } from './metadata.js';
 
 import { fetchWatchProgress } from '../user-data/watch-history.js';
-import { triggerMediaDownload } from '../streaming/download.js';
+import {
+    triggerMediaDownload, cancelActiveDownload, ACTIVE_DOWNLOAD_END_EVENT,
+    ACTIVE_DOWNLOAD_PROGRESS_EVENT, activeDownloads, getActiveDownloadKey
+} from '../streaming/download.js';
 
 //#region Open Logic
 let pickerGeneration = 0;
@@ -28,6 +31,17 @@ export async function openPicker(libraryData, tmdbId, title) {
     const userId = appState.currentUser?.id;
 
     const picker = document.getElementById('file-picker');
+
+    picker.querySelector('#picker-poster')?.removeAttribute('src');
+    picker.querySelector('#picker-backdrop')?.removeAttribute('src');
+    picker.querySelector('#picker-series-title').textContent = title || '';
+    picker.querySelector('#picker-description').textContent = '';
+    for (const selector of ['#picker-rating', '#picker-year', '#picker-runtime', '#picker-cast']) {
+        const element = picker.querySelector(selector);
+        element.textContent = '';
+        element.classList.add('hidden');
+    }
+
     const list = document.getElementById('picker-list');
     const sourceContainer = document.getElementById('library-torrent-select');
     sourceContainer.replaceChildren();
@@ -57,16 +71,16 @@ export async function openPicker(libraryData, tmdbId, title) {
     const formattedMetadata = formatMediaMetadata(mediaMetadata);
 
     let seasonData = {};
-    if(!libraryData.baseUrl) {
+    if (!libraryData.baseUrl) {
         seasonData = formattedMetadata;
     } else {
         const tmdbMediaData = await fetchMediaMetadata(tmdbId, null, libraryData.type);
         seasonData = formatMediaMetadata(tmdbMediaData)
     }
 
-    
+
     const torrentGroups = await buildTorrentGroups(torrents);
-    
+
     const urlEpisodes = { ...cloudEpisodes, ...localEpisodes };
     const urlGroups = buildUrlGroups(urlEpisodes, libraryData.type, cleanName, formattedMetadata?.poster);
 
@@ -1193,13 +1207,46 @@ function renderPickerUI(pickerData, listElement, mediaMetadata) {
         onEpisodePlay: (episode, group) => playEpisodes(group.episodes, { startItem: episode, includeThemes: true }),
         onEpisodeQueue: queueEpisodes,
         onGroupQueue: group => queueEpisodes(group.episodes),
-        onEpisodeDownload: (episode, onProgress) => 
+        onEpisodeDownload: (episode, onProgress) =>
             triggerMediaDownload(episode, onProgress),
         onQueue: () => queueEpisodes(visibleEpisodes, { includeThemes: false })
     }, listElement);
 }
 
 let pickerHeaderListeners = null;
+
+function resetDownloadUi(card, outcome) {
+    const progress = card.querySelector('.picker-episode-download-progress');
+    const status = progress?.parentElement.querySelector('span');
+    const cancelButton = progress?.parentElement.querySelector('[data-action="cancel-download"]');
+
+    delete card.dataset.downloadKey;
+
+    if (outcome === 'completed') {
+        progress.textContent = 'Downloaded';
+        progress.classList.remove('hidden');
+    } else {
+        progress.textContent = '';
+        progress.classList.add('hidden');
+    }
+
+    status?.classList.add('hidden');
+    cancelButton?.classList.add('hidden');
+}
+
+function showActiveDownloadUi(card, downloadKey, percent) {
+    const progress = card.querySelector('.picker-episode-download-progress');
+    const status = progress?.parentElement.querySelector('span');
+    const cancelButton = progress?.parentElement.querySelector('[data-action="cancel-download"]');
+
+    card.dataset.downloadKey = downloadKey;
+    progress.textContent = percent == null ? 'Downloading…' : `${percent}%`;
+    progress.classList.remove('hidden');
+    status?.classList.remove('hidden');
+    if (status) status.textContent = 'Downloading';
+    cancelButton?.classList.remove('hidden');
+}
+
 // Render prepared seasons and episode cards; the caller supplies all source actions.
 function renderPickerView({ title, seasons, getSeason, onPlay, onShuffle, onQueue, onGroupQueue, onEpisodePlay, onEpisodeQueue, onEpisodeDownload }, listElement) {
     closeEpisodeMenus();
@@ -1208,7 +1255,22 @@ function renderPickerView({ title, seasons, getSeason, onPlay, onShuffle, onQueu
     const headerListenerOptions = { signal: pickerHeaderListeners.signal };
 
     listElement.addEventListener('scroll', closeEpisodeMenus, { passive: true, signal: pickerHeaderListeners.signal });
+
     window.addEventListener('resize', closeEpisodeMenus, { signal: pickerHeaderListeners.signal });
+    window.addEventListener(ACTIVE_DOWNLOAD_PROGRESS_EVENT, ({ detail: { downloadId, progress } }) => {
+        for (const card of listElement.querySelectorAll('[data-download-key]')) {
+            if (card.dataset.downloadKey === downloadId) {
+                showActiveDownloadUi(card, downloadId, progress);
+            }
+        }
+    }, { signal: pickerHeaderListeners.signal });
+    window.addEventListener(ACTIVE_DOWNLOAD_END_EVENT, ({ detail: { downloadId, outcome } }) => {
+        for (const card of listElement.querySelectorAll('[data-download-key]')) {
+            if (card.dataset.downloadKey === downloadId) {
+                resetDownloadUi(card, outcome);
+            }
+        }
+    }, { signal: pickerHeaderListeners.signal });
 
     document.getElementById('picker-series-title').textContent = title;
 
@@ -1246,9 +1308,14 @@ function renderPickerView({ title, seasons, getSeason, onPlay, onShuffle, onQueu
             card.querySelector('.picker-episode-extended').classList.toggle('hidden', !episode.isExtended);
             card.querySelector('.picker-episode-size').textContent = episode.size;
             badge.textContent = episode.badge;
-            
+
             card.querySelector('.picker-episode-title').textContent = episode.title;
             card.querySelector('.picker-episode-watched').classList.toggle('hidden', !episode.isWatched);
+            const downloadKey = getActiveDownloadKey(episode);
+            const activeDownload = activeDownloads.get(downloadKey);
+            if (activeDownload) {
+                showActiveDownloadUi(card, downloadKey, activeDownload.progress);
+            }
 
             if (episode.progressPercent !== null) {
                 const progressBar = card.querySelector('.picker-episode-progress');
@@ -1287,18 +1354,20 @@ function renderPickerView({ title, seasons, getSeason, onPlay, onShuffle, onQueu
             card.onclick = (e) => {
                 const btn = e.target.closest('button');
 
-                if (btn?.dataset.action === 'download' || btn?.dataset.action === 'queue') {
+                if (btn?.dataset.action === 'download' || btn?.dataset.action === 'queue' || btn?.dataset.action === 'cancel-download') {
                     e.stopPropagation();
                     if (optionsMenu.matches(':popover-open')) {
                         optionsMenu.hidePopover();
                         optionsToggle.focus({ preventScroll: true });
                     }
                     if (btn.dataset.action === 'download') {
+                        showActiveDownloadUi(card, getActiveDownloadKey(episode), null);
+
                         onEpisodeDownload(episode, percent => {
-                            const progress = card.querySelector('.picker-episode-download-progress');
-                            progress.textContent = percent === null ? 'Downloading…' : `${percent}%`;
-                            progress.classList.remove('hidden');
+                            showActiveDownloadUi(card, getActiveDownloadKey(episode), percent);
                         });
+                    } else if(btn.dataset.action === 'cancel-download') {
+                        cancelActiveDownload(episode);
                     } else {
                         onEpisodeQueue(episode);
                     }
