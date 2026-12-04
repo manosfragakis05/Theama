@@ -1,4 +1,4 @@
-import { showToast, smartFetch } from "../services/config";
+import { smartFetch } from "../services/config";
 import { getAddonStreams } from "../user-addons/scrapers";
 import { getCurrentUserSettings } from "../user-data/user-settings";
 

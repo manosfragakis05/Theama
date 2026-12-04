@@ -1193,9 +1193,8 @@ function renderPickerUI(pickerData, listElement, mediaMetadata) {
         onEpisodePlay: (episode, group) => playEpisodes(group.episodes, { startItem: episode, includeThemes: true }),
         onEpisodeQueue: queueEpisodes,
         onGroupQueue: group => queueEpisodes(group.episodes),
-        onEpisodeDownload: (episode, onProgress) => {
-            triggerMediaDownload(episode, onProgress);
-        },
+        onEpisodeDownload: (episode, onProgress) => 
+            triggerMediaDownload(episode, onProgress),
         onQueue: () => queueEpisodes(visibleEpisodes, { includeThemes: false })
     }, listElement);
 }

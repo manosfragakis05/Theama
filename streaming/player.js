@@ -80,13 +80,11 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
             console.warn('Could not resolve the TorBox link through the proxy.');
         }
     }
-    console.log(url);
 
     // Detect the final URL for remote streams, including addon playback URLs.
     if (!container) {
         container = await detectContainer(url);
     }
-    console.log(container);
 
     const isMkv = ['mkv', 'video/matroska', 'matroska', 'video/x-matroska'].includes(container);
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

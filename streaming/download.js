@@ -4,8 +4,9 @@ import { getPlayableSource } from '../utils/streams.js';
 //#region OPFS
 
 let persistRequested = false;
+let support = {};
 
-export async function checkOPFSSupport() {
+async function checkOPFSSupport() {
     if (!navigator.storage?.getDirectory) {
         throw new Error('This browser does not support OPFS.');
     }
@@ -20,7 +21,7 @@ export async function checkOPFSSupport() {
     }
 
     const fileHandle = await root.getFileHandle('__opfs_test__.txt', { create: true });
-    const support = {
+    support = {
         getFile: typeof fileHandle.getFile === 'function',
         createWritable: typeof fileHandle.createWritable === 'function',
         createSyncAccessHandle: typeof fileHandle.createSyncAccessHandle === 'function',
@@ -62,11 +63,27 @@ async function ensurePersistentStorage() {
 export async function triggerMediaDownload(mediaObject, onProgress) {
     ensurePersistentStorage();
     try {
-        const source = await getPlayableSource(mediaObject);
+        let source = await getPlayableSource(mediaObject);
         if (!source) throw new Error('Could not resolve a download source.');
 
-        console.log(mediaObject);
-        await downloadToOPFS(source, mediaObject, onProgress);
+        const response = await smartFetch(source, { proxyMode: 'resolve' });
+        const result = await response.json();
+
+        if (response.ok && result.success && typeof result.data === 'string') {
+            source = result.data;
+        }
+
+        if (Object.keys(support).length === 0) await checkOPFSSupport();
+        console.log(support);
+
+        if (support.canCreateWritable) {
+            await downloadToOPFS(source, mediaObject, onProgress);
+        } else if (support.createSyncAccessHandle) {
+            await downloadToOPFSWithWorker(source, mediaObject, onProgress);
+        } else {
+            throw new Error('This browser does not support OPFS writing in this context.');
+        }
+
     } catch (error) {
         console.error('Download error:', error);
         showToast(error.message || 'Could not save this download.', 'error');
@@ -112,6 +129,9 @@ async function ensureDirectories({ mediaFolderName, seasonFolderName }) {
     return { root, mediaFolder, targetFolder };
 }
 
+//#endregion
+
+//#region Create Writable
 async function downloadToOPFS(source, mediaObject, onProgress) {
     if (!source || !mediaObject?.id) {
         throw new Error('Missing source or media ID.');
@@ -130,7 +150,7 @@ async function downloadToOPFS(source, mediaObject, onProgress) {
         ? `E${String(episode).padStart(2, '0')} - `
         : '';
 
-    const response = await smartFetch(source, { proxyMode: 'media' });
+    const response = await fetch(source);
     if (!response.ok || !response.body) {
         throw new Error(`Download failed (HTTP ${response.status}).`);
     }
@@ -221,7 +241,7 @@ function onDownloadFinish() {
     showToast('Download saved for offline use.', 'success');
 }
 
-async function cacheThumbnail(showFolder, thumbnailSource, relativeFileName) {
+async function cacheThumbnail(showFolder, thumbnailSource, relativeFileName, writeMethod = 'writable') {
     if (!showFolder || !relativeFileName) return null;
     if (!thumbnailSource) return null;
 
@@ -252,9 +272,14 @@ async function cacheThumbnail(showFolder, thumbnailSource, relativeFileName) {
 
     metadata[relativeFileName] = validUrl;
 
-    const writer = await metaHandle.createWritable();
-    await writer.write(JSON.stringify(metadata, null, 2));
-    await writer.close();
+    const metadataText = JSON.stringify(metadata, null, 2);
+    if (writeMethod === 'worker') {
+        await writeTextWithWorker(metaHandle, metadataText);
+    } else {
+        const writer = await metaHandle.createWritable();
+        await writer.write(metadataText);
+        await writer.close();
+    }
 
     return validUrl;
 }
@@ -320,8 +345,217 @@ function splitVideoExtension(name) {
 }
 //#endregion
 
-function isIOS() {
-    const ua = navigator.userAgent;
-    const isIPad = ua.includes('Macintosh') && navigator.maxTouchPoints > 1;
-    return /iPad|iPhone|iPod/.test(ua) || isIPad;
+//#region WebWorker
+async function downloadToOPFSWithWorker(source, mediaObject, onProgress) {
+    if (!source || !mediaObject?.id) {
+        throw new Error('Missing source or media ID.');
+    }
+
+    const displayName =
+        mediaObject.seriesTitle ||
+        mediaObject.title ||
+        mediaObject.fileName ||
+        `Item ${mediaObject.id}`;
+
+    const episode =
+        mediaObject.episodeNumber == null ? null : Number(mediaObject.episodeNumber);
+
+    const episodePrefix = Number.isInteger(episode)
+        ? `E${String(episode).padStart(2, '0')} - `
+        : '';
+    const rawName = `${episodePrefix}${mediaObject.title || mediaObject.fileName || displayName}`;
+    const { base, ext: nameExt } = splitVideoExtension(rawName.trim());
+    const fileNameExt = splitVideoExtension(String(mediaObject.fileName || '').trim()).ext;
+    const { mediaFolderName, seasonFolderName } = resolveMediaPath(mediaObject);
+    const { mediaFolder, targetFolder } = await ensureDirectories({ mediaFolderName, seasonFolderName });
+
+    const { fileName } = await createWebWorker({
+        source,
+        targetFolder,
+        base: cleanSegment(base.replace(/[.\s]+$/g, '')) || '_',
+        nameExt,
+        fileNameExt,
+    }, onProgress);
+    const relativeFileName = seasonFolderName
+        ? `${mediaFolderName}/${seasonFolderName}/${fileName}`
+        : `${mediaFolderName}/${fileName}`;
+    await cacheThumbnail(mediaFolder, mediaObject.thumbnail, relativeFileName, 'worker');
+    onDownloadFinish();
+}
+
+async function createWebWorker(download, onProgress) {
+    const workerCode = `
+        const EXT_BY_MIME = {
+            'video/mp4': '.mp4',
+            'video/webm': '.webm',
+            'video/x-matroska': '.mkv',
+            'video/matroska': '.mkv',
+            'application/x-matroska': '.mkv',
+            'video/quicktime': '.mov',
+            'video/x-m4v': '.m4v',
+            'application/mp4': '.mp4',
+            'video/x-msvideo': '.avi',
+            'video/mp2t': '.ts',
+            'video/mpeg': '.mpeg',
+            'video/ogg': '.ogv',
+            'application/ogg': '.ogv',
+            'video/x-flv': '.flv',
+            'video/x-ms-asf': '.asf',
+            'video/x-ms-wmv': '.wmv',
+        };
+        const VIDEO_EXT_RE = /\\.(mp4|m4v|mkv|webm|mov|qt|avi|ts|m2ts|mts|mpeg|mpg|ogg|ogv|flv|asf|wmv)$/i;
+
+        self.onmessage = async ({ data }) => {
+            let reader;
+            let accessHandle;
+            let fileName;
+            let existed = true;
+            try {
+                const { source, targetFolder, base, nameExt, fileNameExt } = data;
+                const response = await fetch(source);
+                if (!response.ok || !response.body) {
+                    throw new Error('Download failed (HTTP ' + response.status + ').');
+                }
+
+                const type = (response.headers.get('Content-Type') || '')
+                    .split(';')[0].trim().toLowerCase();
+                let sourceExt = EXT_BY_MIME[type] || null;
+                if (!sourceExt) {
+                    try {
+                        const match = new URL(source, self.location.href).pathname.match(VIDEO_EXT_RE);
+                        if (match) sourceExt = match[0].toLowerCase();
+                    } catch {}
+                }
+                if (!sourceExt && (type.startsWith('text/') || type.includes('mpegurl') || type.includes('dash'))) {
+                    throw new Error('Source is not a direct video file.');
+                }
+
+                const extension = sourceExt || fileNameExt || nameExt || '.mkv';
+                fileName = base + extension;
+                try {
+                    await targetFolder.getFileHandle(fileName);
+                } catch {
+                    existed = false;
+                }
+                const fileHandle = await targetFolder.getFileHandle(fileName, { create: true });
+                accessHandle = await fileHandle.createSyncAccessHandle();
+                accessHandle.truncate(0);
+
+                const total = Number(response.headers.get('Content-Length')) || null;
+                reader = response.body.getReader();
+                let received = 0;
+                let lastPercent = null;
+                self.postMessage({ progress: 0 });
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    let chunkOffset = 0;
+                    while (chunkOffset < value.byteLength) {
+                        const written = accessHandle.write(value.subarray(chunkOffset), {
+                            at: received + chunkOffset,
+                        });
+                        if (written <= 0) throw new Error('Could not write video data to OPFS.');
+                        chunkOffset += written;
+                    }
+                    received += value.byteLength;
+
+                    const percent = total ? Math.floor((received / total) * 100) : null;
+                    if (percent !== null && percent !== lastPercent) {
+                        self.postMessage({ progress: percent });
+                        lastPercent = percent;
+                    }
+                }
+
+                accessHandle.flush();
+                accessHandle.close();
+                accessHandle = null;
+                self.postMessage({ complete: true, fileName });
+            } catch (error) {
+                reader?.cancel().catch(() => {});
+                try {
+                    accessHandle?.close();
+                } catch {}
+                accessHandle = null;
+                if (fileName && !existed) {
+                    try {
+                        await data.targetFolder.removeEntry(fileName);
+                    } catch {}
+                }
+                self.postMessage({ error: error.message || 'Could not save this download.' });
+            } finally {
+                try {
+                    accessHandle?.close();
+                } catch {}
+            }
+        };
+    `;
+    const workerUrl = URL.createObjectURL(new Blob([workerCode], { type: 'text/javascript' }));
+    const worker = new Worker(workerUrl);
+
+    try {
+        return await new Promise((resolve, reject) => {
+            worker.onmessage = ({ data }) => {
+                if (data?.error) reject(new Error(data.error));
+                else if (data?.progress !== undefined) onProgress?.(data.progress);
+                else if (data?.complete) resolve(data);
+            };
+            worker.onerror = event => reject(new Error(event.message));
+            worker.postMessage(download);
+        });
+    } finally {
+        worker.terminate();
+        URL.revokeObjectURL(workerUrl);
+    }
+}
+
+async function writeTextWithWorker(fileHandle, text) {
+    const workerCode = `
+        self.onmessage = async ({ data: { fileHandle, text } }) => {
+            let accessHandle;
+            try {
+                accessHandle = await fileHandle.createSyncAccessHandle();
+                const bytes = new TextEncoder().encode(text);
+                accessHandle.truncate(0);
+
+                let offset = 0;
+                while (offset < bytes.length) {
+                    const written = accessHandle.write(bytes.subarray(offset), { at: offset });
+                    if (written <= 0) throw new Error('Could not write metadata to OPFS.');
+                    offset += written;
+                }
+
+                accessHandle.flush();
+                accessHandle.close();
+                accessHandle = null;
+                self.postMessage({ complete: true });
+            } catch (error) {
+                try {
+                    accessHandle?.close();
+                } catch {}
+                self.postMessage({ error: error.message || 'Could not save thumbnail metadata.' });
+            } finally {
+                try {
+                    accessHandle?.close();
+                } catch {}
+            }
+        };
+    `;
+    const workerUrl = URL.createObjectURL(new Blob([workerCode], { type: 'text/javascript' }));
+    const worker = new Worker(workerUrl);
+
+    try {
+        return await new Promise((resolve, reject) => {
+            worker.onmessage = ({ data }) => {
+                if (data?.error) reject(new Error(data.error));
+                else if (data?.complete) resolve();
+            };
+            worker.onerror = event => reject(new Error(event.message));
+            worker.postMessage({ fileHandle, text });
+        });
+    } finally {
+        worker.terminate();
+        URL.revokeObjectURL(workerUrl);
+    }
 }
