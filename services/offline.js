@@ -136,14 +136,11 @@ function createDownloadedCard(template, fileEntry, file, thumbnailUrl, { onRemov
     card.append(removeButton);
 
     card.querySelector('.absolute.inset-0.z-10')?.remove();
-    card.querySelector('.picker-episode-options')?.closest('.flex.shrink-0')?.remove();
     card.querySelector('.picker-episode-watched')?.remove();
     card.querySelector('.picker-episode-progress')?.remove();
+    card.querySelector('.picker-episode-badge')?.remove();
     card.querySelector('.picker-episode-download-progress')?.parentElement?.remove();
 
-    const badge = card.querySelector('.picker-episode-badge');
-    badge.textContent = 'Downloaded';
-    badge.classList.add('bg-emerald-700');
     card.querySelector('.picker-episode-extended')?.remove();
     card.querySelector('.picker-episode-size').textContent = formatFileSize(file.size);
     card.querySelector('.picker-episode-title').textContent = fileEntry.name;

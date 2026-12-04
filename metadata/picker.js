@@ -136,7 +136,6 @@ function buildRawPickerData(torrents, title) {
                 thumbnail: '',
                 size: Number.isFinite(file.size) ? (file.size / 1073741824).toFixed(2) + ' GB' : '',
                 badge: '',
-                badgeColor: 'bg-blue-600',
                 isExtended: false,
                 isWatched: false,
                 progressInSeconds: 0,
@@ -305,6 +304,7 @@ function normalizePickerGroups(groups = {}) {
                 relativeEpisode: file.relativeEpisode ?? null,
                 watchSeason: file.watchSeason ?? null,
                 watchEpisode: file.watchEpisode ?? null,
+                duration: file.duration ?? file.runtime ?? null,
                 displayTitle: file.displayTitle ?? null,
                 displayThumbnail: file.displayThumbnail ?? null,
                 fileType: itemFileType,
@@ -842,13 +842,11 @@ function preparePickerGroups(franchiseGroups, { title: cleanName = '', tmdbId = 
                     seriesTitle: cleanName,
                     season: groupData.title,
                     fileType: groupData.fileType,
-                    duration: fileObj.duration ?? null,
+                    duration: fileObj?.duration || fileObj?.runtime || fileObj?.lenght,
                     isExtended,
                     isExtra,
                     episodeNumber: isMovieFile ? null : displayEpisode,
                     badge: badgeText,
-                    badgeColor: isExtra ? 'bg-emerald-600'
-                        : isOvaFile ? 'bg-amber-600' : isThemeFile ? 'bg-purple-600' : 'bg-blue-600',
                     title: finalCardTitle,
                     fileName: originalFile?.name || finalCardTitle,
                     torrentName: sourceTorrent?.name || cleanName,
@@ -1300,15 +1298,20 @@ function renderPickerView({ title, seasons, getSeason, onPlay, onShuffle, onQueu
         group.episodes.forEach(episode => {
             const card = cardTemplate.cloneNode(true);
             card.dataset.artwork = episode.fileType === 'Movie' ? 'poster' : 'thumbnail';
+
             const badge = card.querySelector('.picker-episode-badge');
-            badge.classList.add(episode.badgeColor);
             const hideBadge = episode.fileType === 'Movie' || !episode.badge;
             badge.classList.toggle('hidden', hideBadge);
-            badge.parentElement.classList.toggle('hidden', hideBadge && !episode.isExtended);
-            card.querySelector('.picker-episode-extended').classList.toggle('hidden', !episode.isExtended);
-            card.querySelector('.picker-episode-size').textContent = episode.size;
             badge.textContent = episode.badge;
 
+            const duration = Number(episode?.duration);
+            const infoBadge = card.querySelector('.picker-episode-size');
+            const hasDuration = Number.isFinite(duration) && duration > 0 && episode.fileType != "Movie";
+            const size = episode?.size || '';
+            infoBadge.textContent = hasDuration ? `${duration}m` : size;
+            infoBadge.classList.toggle('hidden', !hasDuration && !size);
+
+            card.querySelector('.picker-episode-extended').classList.toggle('hidden', !episode.isExtended);
             card.querySelector('.picker-episode-title').textContent = episode.title;
             card.querySelector('.picker-episode-watched').classList.toggle('hidden', !episode.isWatched);
             const downloadKey = getActiveDownloadKey(episode);
@@ -1325,40 +1328,81 @@ function renderPickerView({ title, seasons, getSeason, onPlay, onShuffle, onQueu
             }
             if (episode.thumbnail) card.querySelector('img').src = episode.thumbnail;
 
-            const optionsToggle = card.querySelector('.picker-episode-options');
             const optionsMenu = card.querySelector('.picker-episode-menu');
             optionsMenu.id = `picker-episode-actions-${crypto.randomUUID()}`;
-            optionsToggle.setAttribute('popovertarget', optionsMenu.id);
-            optionsToggle.setAttribute('aria-controls', optionsMenu.id);
-            optionsToggle.setAttribute('aria-label', `Options for ${episode.title}`);
-            optionsMenu.addEventListener('beforetoggle', event => {
-                const open = event.newState === 'open';
-                optionsToggle.setAttribute('aria-expanded', String(open));
+            let longPressTimer;
+            let suppressClickTimer;
+            let activePointerId;
+            let pressX = 0;
+            let pressY = 0;
+            let longPressTriggered = false;
+            let suppressClick = false;
+
+            const clearLongPress = () => {
+                clearTimeout(longPressTimer);
+                activePointerId = undefined;
+            };
+
+            card.addEventListener('pointerdown', event => {
+                if (event.pointerType !== 'touch' || !event.isPrimary || event.target.closest('button')) return;
+                clearLongPress();
+                activePointerId = event.pointerId;
+                pressX = event.clientX;
+                pressY = event.clientY;
+                longPressTriggered = false;
+                card.setPointerCapture(event.pointerId);
+
+                longPressTimer = setTimeout(() => {
+                    if (!card.isConnected) return;
+                    longPressTriggered = true;
+                    suppressClick = true;
+                    clearTimeout(suppressClickTimer);
+                    suppressClickTimer = setTimeout(() => {
+                        suppressClick = false;
+                    }, 1200);
+
+                    if (!optionsMenu.matches(':popover-open')) optionsMenu.showPopover();
+                    requestAnimationFrame(() => {
+                        if (!optionsMenu.matches(':popover-open')) return;
+                        const menu = optionsMenu.getBoundingClientRect();
+                        const left = Math.max(8, Math.min(pressX,
+                            document.documentElement.clientWidth - menu.width - 8));
+                        const below = pressY + 12;
+                        const top = below + menu.height <= window.innerHeight - 8
+                            ? below : Math.max(8, pressY - menu.height - 12);
+                        optionsMenu.style.left = `${left}px`;
+                        optionsMenu.style.top = `${top}px`;
+                    });
+                }, 500);
             });
-            optionsToggle.addEventListener('click', () => {
-                // Native popovers escape the scrolling panel; position before the next paint.
-                requestAnimationFrame(() => {
-                    if (!optionsMenu.matches(':popover-open')) return;
-                    const anchor = optionsToggle.getBoundingClientRect();
-                    const menu = optionsMenu.getBoundingClientRect();
-                    const left = Math.max(8, Math.min(anchor.right - menu.width,
-                        document.documentElement.clientWidth - menu.width - 8));
-                    const below = anchor.bottom + 6;
-                    const top = below + menu.height <= window.innerHeight - 8
-                        ? below : Math.max(8, anchor.top - menu.height - 6);
-                    optionsMenu.style.left = `${left}px`;
-                    optionsMenu.style.top = `${top}px`;
+            card.addEventListener('pointermove', event => {
+                if (event.pointerId !== activePointerId) return;
+                if (Math.hypot(event.clientX - pressX, event.clientY - pressY) > 10) clearLongPress();
+            });
+            for (const eventName of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+                card.addEventListener(eventName, event => {
+                    if (event.pointerId === activePointerId) clearLongPress();
                 });
+            }
+            card.addEventListener('contextmenu', event => {
+                if (longPressTriggered || event.pointerType === 'touch') event.preventDefault();
             });
 
             card.onclick = (e) => {
+                if (suppressClick) {
+                    suppressClick = false;
+                    clearTimeout(suppressClickTimer);
+                    e.preventDefault();
+                    e.stopPropagation();
+                    return;
+                }
+
                 const btn = e.target.closest('button');
 
                 if (btn?.dataset.action === 'download' || btn?.dataset.action === 'queue' || btn?.dataset.action === 'cancel-download') {
                     e.stopPropagation();
                     if (optionsMenu.matches(':popover-open')) {
                         optionsMenu.hidePopover();
-                        optionsToggle.focus({ preventScroll: true });
                     }
                     if (btn.dataset.action === 'download') {
                         showActiveDownloadUi(card, getActiveDownloadKey(episode), null);

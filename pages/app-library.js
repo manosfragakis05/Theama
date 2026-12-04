@@ -307,12 +307,6 @@ export function renderAppLibrary(items) {
             mediaText,
         );
 
-        if (url || !hashes.length || isPacked) {
-            const badge = card.querySelector('.library-size');
-            badge.textContent = isPacked ? `${media.sources.length} SOURCES` : url ? 'PLAYBACK URL' : 'No source found';
-            badge.classList.remove('hidden');
-        }
-
         let busy = false;
         card.addEventListener('click', async event => {
             const action = event.target.closest('button')?.dataset.action;

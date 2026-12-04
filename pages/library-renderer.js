@@ -18,11 +18,5 @@ export function createLibraryCard( title, poster, mediaText = "Series", size ) {
         image.classList.remove('hidden');
         fallback.classList.add('hidden');
     }
-
-    if (Number.isFinite(size)) {
-        const badge = card.querySelector('.library-size');
-        badge.textContent = `${(size / 1073741824).toFixed(1)} GB`;
-        badge.classList.remove('hidden');
-    }
     return card;
 }
