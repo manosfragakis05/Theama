@@ -4,7 +4,7 @@ import { getPlayableSource } from '../utils/streams.js';
 //#region OPFS
 
 let persistRequested = false;
-let support = {};
+export let storageSupport = {};
 
 async function checkOPFSSupport() {
     if (!navigator.storage?.getDirectory) {
@@ -21,7 +21,7 @@ async function checkOPFSSupport() {
     }
 
     const fileHandle = await root.getFileHandle('__opfs_test__.txt', { create: true });
-    support = {
+    storageSupport = {
         getFile: typeof fileHandle.getFile === 'function',
         createWritable: typeof fileHandle.createWritable === 'function',
         createSyncAccessHandle: typeof fileHandle.createSyncAccessHandle === 'function',
@@ -29,19 +29,19 @@ async function checkOPFSSupport() {
         error: null,
     };
 
-    if (support.createWritable) {
+    if (storageSupport.createWritable) {
         try {
             const writable = await fileHandle.createWritable();
             await writable.write('ok');
             await writable.close();
-            support.canCreateWritable = true;
+            storageSupport.canCreateWritable = true;
         } catch (err) {
-            support.error = `${err.name}: ${err.message}`;
+            storageSupport.error = `${err.name}: ${err.message}`;
         }
     }
 
     await root.removeEntry('__opfs_test__.txt').catch(() => { });
-    return support;
+    return storageSupport;
 }
 
 async function ensurePersistentStorage() {
@@ -73,16 +73,16 @@ export async function triggerMediaDownload(mediaObject, onProgress) {
             source = result.data;
         }
 
-        if (Object.keys(support).length === 0) await checkOPFSSupport();
-        console.log(support);
+        if (Object.keys(storageSupport).length === 0) await checkOPFSSupport();
+        console.log(storageSupport);
 
-        if (support.canCreateWritable) {
+        if (storageSupport.canCreateWritable) {
+            await downloadToOPFS(source, mediaObject, onProgress);
+        } else if (support.createSyncAccessHandle) {
             await downloadToOPFSWithWorker(source, mediaObject, onProgress);
-        } //else if (support.createSyncAccessHandle) {
-        //    await downloadToOPFS(source, mediaObject, onProgress);
-        //} else {
-        //    throw new Error('This browser does not support OPFS writing in this context.');
-        //}
+        } else {
+            throw new Error('This browser does not support OPFS writing in this context.');
+        }
 
     } catch (error) {
         console.error('Download error:', error);
@@ -539,7 +539,7 @@ async function createWebWorker(download, onProgress) {
 
 // Safari has no createWritable, so metadata.json is written through a sync access handle too.
 // Takes names, not handles, and re-opens the file inside the worker.
-async function writeTextWithWorker(folderName, fileName, text) {
+export async function writeTextWithWorker(folderName, fileName, text) {
     const workerCode = `
         self.onmessage = async ({ data: { folderName, fileName, text } }) => {
             let accessHandle;

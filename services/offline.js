@@ -7,6 +7,7 @@
 
 import { showToast } from './config.js';
 import { startPlayer } from '../streaming/player.js';
+import { storageSupport, writeTextWithWorker } from '../streaming/download.js';
 
 let expectedLocalFile = null;
 
@@ -348,9 +349,22 @@ async function removeDownload({ parentFolder, showFolder, fileName, relativeName
         if (!(relativeName in metadata)) return;
         delete metadata[relativeName];
 
-        const writer = await handle.createWritable();
-        await writer.write(JSON.stringify(metadata, null, 2));
-        await writer.close();
+        if (storageSupport.canCreateWritable) {
+            const writer = await handle.createWritable();
+            await writer.write(JSON.stringify(metadata, null, 2));
+            await writer.close();
+        } else if (storageSupport.createSyncAccessHandle) {
+            const text = JSON.stringify(metadata, null, 2);
+            if (typeof handle.createWritable === 'function') {
+                const writer = await handle.createWritable();
+                await writer.write(text);
+                await writer.close();
+            } else {
+                await writeTextWithWorker(showFolder.name, 'metadata.json', text);
+            }
+        } else {
+            throw new Error('This browser does not support OPFS writing in this context.');
+        }
     });
 }
 //#endregion
