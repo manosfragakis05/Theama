@@ -552,19 +552,14 @@ export function catalogGridView(catalogObject) {
 
     // Load options
     const dropDown = document.getElementById("grip-options-dropdown");
+    const optionDef = catalogObject.extra?.find(param => Array.isArray(param.options) && param.options.length > 0);
+    const hasMultipleOptions = Boolean(catalogObject.hasOptions && optionDef?.options.length > 1);
 
-    if (catalogObject.hasOptions) {
-        const optionDef = catalogObject.extra.find(param => Array.isArray(param.options) && param.options.length > 0);
-
-        if (optionDef.options.length > 1) {
-            dropDown.classList.remove("hidden");
-            populateOptionsDropdown(catalogObject);
-        } else {
-            dropDown.classList.add("hidden");
-        }
-    } else {
-        dropDown.classList.add("hidden");
+    if (!hasMultipleOptions) {
+        document.getElementById("grid-options-select")?.replaceChildren();
     }
+    dropDown?.classList.toggle("hidden", !hasMultipleOptions);
+    if (hasMultipleOptions) populateOptionsDropdown(catalogObject);
 
     if (catalogObject.items && catalogObject.items.length > 0) {
         renderCardsToGrid(itemsForRehydration(catalogObject, GRID_DOM_CAP), catalogObject.hasMore, catalogObject.containerId);

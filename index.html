@@ -7,7 +7,20 @@
     <meta name="description" content="Theama — a polished media library and discovery interface.">
     <meta name="viewport"
         content="width=device-width, height=device-height, initial-scale=1, shrink-to-fit=no, user-scalable=no, viewport-fit=cover">
+
     <meta name="theme-color" content="#10131b">
+    <script>
+        (function () {
+            try {
+                const raw = sessionStorage.getItem('user_settings') || localStorage.getItem('user_settings');
+                const theme = raw ? JSON.parse(raw)?.user_preferences?.mainTheme : 'dark-blue';
+                if (theme === 'dark-gray') {
+                    document.documentElement.dataset.theme = 'dark-gray';
+                    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#111113');
+                }
+            } catch (_) { }
+        })();
+    </script>
 
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -291,9 +304,9 @@
                 </section>
 
                 <div id="home-page"
-                    class="page-view flex-none min-h-[50vh] !pb-[calc(7rem+env(safe-area-inset-bottom))] max-md:!px-0 max-md:!pt-0 md:!pb-8">
+                    class="page-view flex-none min-h-[50vh] !px-0 !pt-0 !pb-[calc(7rem+env(safe-area-inset-bottom))] md:!pb-8">
                     <section id="home-hero"
-                        class="relative isolate min-h-[clamp(34rem,150vw,56rem)] overflow-hidden bg-slate-800 select-none [-webkit-touch-callout:none] md:min-h-[clamp(32rem,68svh,43rem)] md:rounded-xl [&_*]:select-none"
+                        class="relative isolate min-h-[clamp(34rem,150vw,56rem)] overflow-hidden bg-slate-800 select-none [-webkit-touch-callout:none] md:min-h-[clamp(32rem,68svh,43rem)] [&_*]:select-none"
                         aria-label="Trending this week" aria-roledescription="carousel" aria-busy="true">
                         <button id="home-calendar-btn" type="button" data-target="calendar-page"
                             aria-label="Open release calendar" title="Release calendar"
@@ -309,7 +322,7 @@
                             <p>Loading this week's picks...</p>
                         </div>
                     </section>
-                    <section id="home-watch-progress" class="min-w-0 px-4 pt-8 md:px-0"
+                    <section id="home-watch-progress" class="min-w-0 px-4 pt-8 md:px-[clamp(24px,3vw,48px)]"
                         aria-labelledby="home-watch-heading" aria-busy="false">
                         <div class="home-watch-header mb-4 flex items-center justify-between gap-3">
                             <h2 id="home-watch-heading" class="home-watch-heading text-xl font-bold">Recently watched
@@ -324,15 +337,15 @@
                             class="draggable-row scrollbar-hide flex gap-4 overflow-x-auto pb-3 cursor-grab"
                             tabindex="0" role="list" aria-labelledby="home-watch-heading"></div>
                     </section>
-                    <section id="home-recommendations" class="min-w-0 space-y-10 px-4 pt-8 md:px-0"
+                    <section id="home-recommendations" class="min-w-0 space-y-10 px-4 pt-8 md:px-[clamp(24px,3vw,48px)]"
                         aria-label="Recommendations based on your library" aria-busy="false" hidden></section>
                 </div>
 
-                <div id="library-page" class="page-view hidden min-h-[50vh]">
-                    <div class="library-heading mb-7">
-                        <h1 class="text-3xl md:text-4xl font-bold text-white tracking-tight">Your library</h1>
-                        <p class="text-sm text-slate-400 mt-2">Your favourites, saved titles, and cloud collection.</p>
-                    </div>
+                <div id="library-page" class="page-view page-stack hidden min-h-[50vh]">
+                    <header class="page-header">
+                        <h1 class="page-title">Your library</h1>
+                        <p class="page-subtitle">Your favourites, saved titles, and cloud collection.</p>
+                    </header>
                     <form role="search" class="page-search relative w-full max-w-xl" aria-label="Search your library">
                         <input id="library-search-input" type="search" placeholder="Search your library"
                             aria-label="Search your library" autocomplete="off"
@@ -342,7 +355,7 @@
                             <use href="#icon-search"></use>
                         </svg>
                     </form>
-                    <div aria-label="Library sections" class="flex gap-2 mb-6 border-b border-slate-800 pb-3">
+                    <div aria-label="Library sections" class="flex gap-2">
                         <button id="library-tab" type="button" aria-selected="true" tabindex="0"
                             aria-controls="library-panel" data-library-tab="library-panel"
                             class="px-5 py-2 rounded-lg font-bold text-slate-400 hover:text-white hover:bg-slate-800 transition-colors aria-selected:bg-blue-600 aria-selected:text-white">
@@ -420,69 +433,38 @@
                     <div id="calendar-root" class="calendar-shell"></div>
                 </section>
 
-                <div id="discover-page" class="page-view hidden flex flex-col gap-10">
-                    <div class="space-y-5">
-                        <h1 class="text-3xl md:text-4xl font-bold text-white tracking-tight">Discover</h1>
-                        <form role="search" class="page-search relative w-full max-w-xl"
-                            aria-label="Search movies and series">
-                            <input id="discover-search-input" type="search" placeholder="Search movies and series"
-                                aria-label="Search movies and series" autocomplete="off"
-                                class="w-full bg-slate-800 border border-slate-700 text-white pl-10 pr-4 py-3 rounded-xl text-sm focus:ring-2 focus:ring-blue-600 outline-none transition-all">
-                            <svg class="absolute left-3 top-3.5 w-5 h-5 text-slate-400 pointer-events-none" fill="none"
-                                stroke="currentColor" aria-hidden="true">
-                                <use href="#icon-search"></use>
-                            </svg>
-                        </form>
-                    </div>
+                <div id="discover-page" class="page-view page-stack hidden">
+                    <header class="page-header">
+                        <h1 class="page-title">Discover</h1>
+                        <p class="page-subtitle">Browse trending movies, series, and add-on catalogs.</p>
+                    </header>
+                    <form role="search" class="page-search relative w-full max-w-xl"
+                        aria-label="Search movies and series">
+                        <input id="discover-search-input" type="search" placeholder="Search movies and series"
+                            aria-label="Search movies and series" autocomplete="off"
+                            class="w-full bg-slate-800 border border-slate-700 text-white pl-10 pr-4 py-3 rounded-xl text-sm focus:ring-2 focus:ring-blue-600 outline-none transition-all">
+                        <svg class="absolute left-3 top-3.5 w-5 h-5 text-slate-400 pointer-events-none" fill="none"
+                            stroke="currentColor" aria-hidden="true">
+                            <use href="#icon-search"></use>
+                        </svg>
+                    </form>
 
                     <!-- Discover Header & Filter Row -->
-                    <div class="flex flex-col md:flex-row md:items-center gap-4 md:gap-6">
+                    <!-- Independent Dropdowns Container -->
+                    <div id="discover-filters" class="flex flex-col sm:flex-row gap-3.5 w-full sm:w-auto">
 
-
-                        <!-- Independent Dropdowns Container -->
-                        <div id="discover-filters" class="flex flex-col sm:flex-row gap-3.5 w-full sm:w-auto">
-
-                            <!-- Content type dropdown -->
-                            <div
-                                class="relative w-full sm:w-auto min-w-[12rem] bg-slate-800/50 backdrop-blur-xl rounded-2xl border border-slate-700/60 hover:border-slate-500 transition-colors shadow-lg group">
-
-                                <label for="discover-type-select"
-                                    class="absolute left-4 top-2 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider pointer-events-none z-20">
-                                    Content
-                                </label>
-
-                                <!-- Removed [field-sizing:content] and sm:w-auto, forced w-full so the click area fills the parent -->
-                                <select id="discover-type-select"
-                                    class="appearance-none w-full whitespace-nowrap bg-transparent pt-6 pb-2.5 pl-4 pr-11 text-base font-bold text-white outline-none cursor-pointer relative z-10">
-                                </select>
-
-                                <!-- pointer-events-none allows the click to pass directly through to the select beneath it -->
-                                <svg class="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 pointer-events-none group-hover:text-white transition-colors shrink-0 z-20"
-                                    fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <use href="#icon-arrow"></use>
-                                </svg>
-
-                            </div>
-
-                            <!-- Catalog source dropdown -->
-                            <div
-                                class="relative w-full sm:w-auto min-w-[12rem] bg-slate-800/50 backdrop-blur-xl rounded-2xl border border-slate-700/60 hover:border-slate-500 transition-colors shadow-lg group">
-                                <label for="discover-catalog-select"
-                                    class="absolute left-4 top-2 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider pointer-events-none">
-                                    Source
-                                </label>
-                                <div class="relative">
-                                    <select id="discover-catalog-select"
-                                        class="appearance-none w-full whitespace-nowrap bg-transparent pt-6 pb-2.5 pl-4 pr-11 text-base font-bold text-white outline-none cursor-pointer relative z-10">
-                                    </select>
-                                    <svg class="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 pointer-events-none group-hover:text-white transition-colors shrink-0 z-20"
-                                        fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <use href="#icon-arrow"></use>
-                                    </svg>
-                                </div>
-                            </div>
-
+                        <!-- Content type dropdown -->
+                        <div class="ui-select-labeled w-full sm:w-auto">
+                            <label for="discover-type-select">Content</label>
+                            <select id="discover-type-select" class="ui-select"></select>
                         </div>
+
+                        <!-- Catalog source dropdown -->
+                        <div class="ui-select-labeled w-full sm:w-auto">
+                            <label for="discover-catalog-select">Source</label>
+                            <select id="discover-catalog-select" class="ui-select"></select>
+                        </div>
+
                     </div>
 
                     <div id="global-search-results"
@@ -498,10 +480,9 @@
                         </div>
                     </div>
 
-                    <div id="dynamic-catalogs-container" class="flex flex-col gap-2 custom-scrollbar ">
+                    <div id="dynamic-catalogs-container" class="flex flex-col gap-6 custom-scrollbar">
                         <!-- Javascript will inject cloned rows here -->
                     </div>
-
                 </div>
 
                 <div id="profile-page" class="page-view hidden profile-page" data-public="false">
@@ -510,7 +491,8 @@
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"
                                 aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M15 19l-7-7 7-7"></path>
+                                    d="M15 19l-7-7 7-7">
+                                </path>
                             </svg>
                             My profile
                         </button>
@@ -535,7 +517,8 @@
                                     <p id="profile-description" class="profile-description">Your collection, all in one
                                         place.</p>
                                     <button id="profile-picture-action" type="button" class="profile-picture-action"
-                                        hidden>Add picture</button>
+                                        hidden>Add
+                                        picture</button>
                                 </div>
                             </div>
                             <div class="profile-actions">
@@ -609,7 +592,8 @@
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"
                                     aria-hidden="true">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M12 4v16m8-8H4"></path>
+                                        d="M12 4v16m8-8H4">
+                                    </path>
                                 </svg>
                                 New list
                             </button>
@@ -707,7 +691,8 @@
                                 <div class="ani-stats-feedback">
                                     <p id="profile-anilist-stats-status" role="status" aria-live="polite" hidden></p>
                                     <button id="profile-anilist-stats-retry" type="button" class="profile-button"
-                                        hidden>Retry stats</button>
+                                        hidden>Retry
+                                        stats</button>
                                 </div>
                             </section>
                             <p id="profile-anilist-status" role="status" aria-live="polite"
@@ -725,12 +710,11 @@
                     </div>
                 </div>
 
-                <div id="settings-page" class="page-view hidden max-w-4xl mx-auto w-full flex flex-col gap-10">
-
-                    <div>
-                        <h1 class="text-3xl md:text-4xl font-extrabold text-white tracking-tight">Settings</h1>
-                        <p class="text-slate-400 mt-2">Manage your integrations, accounts, and extensions.</p>
-                    </div>
+                <div id="settings-page" class="page-view page-stack hidden max-w-4xl mx-auto w-full">
+                    <header class="page-header">
+                        <h1 class="page-title">Settings</h1>
+                        <p class="page-subtitle">Manage your integrations, accounts, and extensions.</p>
+                    </header>
 
                     <button id="open-help-btn" type="button" aria-controls="help-page"
                         class="flex items-center gap-4 rounded-2xl border border-blue-500/20 bg-blue-500/5 p-5 text-left transition-colors hover:border-blue-500/40 hover:bg-blue-500/10">
@@ -1082,8 +1066,7 @@
                                 <div class="flex items-center justify-between gap-3">
                                     <label for="play-first-source-resolution" class="text-sm text-slate-300">Resolution
                                         bucket</label>
-                                    <select id="play-first-source-resolution"
-                                        class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-blue-500">
+                                    <select id="play-first-source-resolution" class="ui-select">
                                         <option value="4K">4K UHD</option>
                                         <option value="1080p" selected>1080p HD</option>
                                         <option value="other">720p / Others</option>
@@ -1122,6 +1105,18 @@
                                     Account.</span>
                                 <input type="checkbox" id="cloud-addons-toggle" class="custom-toggle">
                             </label>
+
+                            <div class="flex items-center justify-between py-3">
+                                <span class="text-white font-medium text-base">Main Theme</span>
+                                <div class="flex items-center gap-3">
+                                    <button type="button" data-theme-value="dark-blue" aria-label="Dark blue theme"
+                                        title="Dark blue"
+                                        class="h-7 w-7 rounded-full border-4 border-blue-900 bg-indigo-900 transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900"></button>
+                                    <button type="button" data-theme-value="dark-gray" aria-label="Dark gray theme"
+                                        title="Dark gray"
+                                        class="h-7 w-7 rounded-full border-4 border-gray-700 bg-gray-800 transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900"></button>
+                                </div>
+                            </div>
                         </div>
                     </section>
 
@@ -1130,7 +1125,8 @@
                             <svg class="w-6 h-6 text-gray-400 shrink-0" fill="none" stroke="currentColor"
                                 viewBox="0 0 24 24" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="m9 5 11 7-11 7V5Z"></path>
+                                    d="m9 5 11 7-11 7V5Z">
+                                </path>
                             </svg>
                             Playback Settings
                         </h2>
@@ -1148,7 +1144,8 @@
                                     <svg class="h-4 w-4 shrink-0" aria-hidden="true" fill="none" stroke="currentColor"
                                         viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="m6 9 6 6 6-6"></path>
+                                            d="m6 9 6 6 6-6">
+                                        </path>
                                     </svg>
                                 </button>
                             </div>
@@ -1156,30 +1153,14 @@
                             <div class="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
                                 <span class="min-w-0 text-white font-medium text-base">Subtitle Style</span>
                                 <div class="flex w-full items-end gap-2 sm:w-64">
-                                    <div class="relative min-w-0 flex-1">
-                                        <select id="select-subtitles-preset-btn"
-                                            class="appearance-none min-h-11 w-full truncate cursor-pointer rounded-xl border border-blue-500/30 bg-blue-500/10 py-2.5 pl-3.5 pr-10 text-sm font-semibold text-blue-300 shadow-sm transition-colors hover:border-blue-500/60 hover:bg-blue-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900">
-                                        </select>
-                                        <svg class="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2"
-                                            aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                d="m6 9 6 6 6-6"></path>
-                                        </svg>
-                                    </div>
+                                    <select id="select-subtitles-preset-btn"
+                                        class="ui-select min-w-0 flex-1 truncate"></select>
 
-                                    <div class="relative min-w-0 flex-1">
-                                        <select id="select-subtitles-size-btn"
-                                            class="appearance-none min-h-11 w-full truncate cursor-pointer rounded-xl border border-blue-500/30 bg-blue-500/10 py-2.5 pl-3.5 pr-10 text-sm font-semibold text-blue-300 shadow-sm transition-colors hover:border-blue-500/60 hover:bg-blue-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900">
-                                            <option value="large">Large</option>
-                                            <option value="medium">Medium</option>
-                                            <option value="small">Small</option>
-                                        </select>
-                                        <svg class="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2"
-                                            aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                d="m6 9 6 6 6-6"></path>
-                                        </svg>
-                                    </div>
+                                    <select id="select-subtitles-size-btn" class="ui-select min-w-0 flex-1 truncate">
+                                        <option value="large">Large</option>
+                                        <option value="medium">Medium</option>
+                                        <option value="small">Small</option>
+                                    </select>
                                 </div>
                             </div>
 
@@ -1377,9 +1358,8 @@
                 </div>
 
                 <!-- Catalog Full Grid Page -->
-                <div id="catalog-grid-view" class="hidden page-view min-h-[50vh]">
-
-                    <div class="flex items-center gap-4 mb-6">
+                <div id="catalog-grid-view" class="page-view page-stack hidden min-h-[50vh]">
+                    <div class="flex flex-wrap items-center gap-4">
                         <button id="close-grid-view-btn"
                             class="text-slate-400 hover:text-white bg-slate-800/50 hover:bg-slate-700 p-2.5 rounded-full transition-colors border border-slate-700/50 outline-none group">
                             <svg class="w-5 h-5 group-hover:-translate-x-1 transition-transform" fill="none"
@@ -1388,33 +1368,18 @@
                                     d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
                             </svg>
                         </button>
-                        <div>
-                            <h2 id="catalog-grid-title" class="text-xl md:text-2xl font-bold text-white">Catalog Name
-                            </h2>
-                            <p id="catalog-grid-subtitle" class="text-sm text-slate-400 mt-1 hidden">Addon Name</p>
+                        <div class="page-header mr-auto">
+                            <h1 id="catalog-grid-title" class="page-title">Catalog Name</h1>
+                            <p id="catalog-grid-subtitle" class="page-subtitle hidden">Addon Name</p>
                         </div>
 
-                        <div id="grip-options-dropdown"
-                            class="relative w-full sm:w-auto min-w-[12rem] bg-slate-800/50 backdrop-blur-xl rounded-2xl border border-slate-700/60 hover:border-slate-500 transition-colors shadow-lg group">
-
-                            <label for="grid-options-select"
-                                class="absolute left-4 top-2 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider pointer-events-none z-20">
-                                Options
-                            </label>
-
-                            <select id="grid-options-select"
-                                class="appearance-none w-full whitespace-nowrap custom-scrollbar bg-transparent pt-6 pb-2.5 pl-4 pr-11 text-base font-bold text-white outline-none cursor-pointer relative z-10">
-                            </select>
-
-                            <svg class="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 pointer-events-none group-hover:text-white transition-colors shrink-0 z-20"
-                                fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <use href="#icon-arrow"></use>
-                            </svg>
-
+                        <div id="grip-options-dropdown" class="ui-select-labeled w-full sm:w-auto">
+                            <label for="grid-options-select">Options</label>
+                            <select id="grid-options-select" class="ui-select custom-scrollbar"></select>
                         </div>
                     </div>
 
-                    <div id="catalog-grid-content" class="grid grid-cols-3 md:grid-cols-6 gap-4 pb-24 md:pb-8">
+                    <div id="catalog-grid-content" class="grid grid-cols-3 md:grid-cols-6 gap-4">
                         <!-- Items injected here -->
                     </div>
                 </div>

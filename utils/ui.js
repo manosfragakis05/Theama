@@ -5,7 +5,7 @@
  * ==========================================
  */
 
-import { searchLibrary, fetchLibrary } from '../pages/library.js';
+import { searchLibrary } from '../pages/library.js';
 import { searchAppLibrary, loadAppLibrary } from '../pages/app-library.js';
 import { stopPlayback } from '../streaming/player.js';
 import { loadDiscover, searchTMDB } from '../user-addons/catalogs.js';

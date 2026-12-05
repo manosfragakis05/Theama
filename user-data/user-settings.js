@@ -2,21 +2,46 @@ import { showToast, appState } from '../services/config.js';
 import { supabase } from "./db.js";
 import { openPlayerSelection } from '../streaming/external-players.js';
 
+const THEME_META_COLORS = {
+    'dark-blue': '#10131b',
+    'dark-gray': '#111113',
+};
+
 let userSettings = {
     addon_links: [],
     user_preferences: {
         saveKeyToCloud: false,
         torboxApiKey: "",
         saveAddonsToCloud: false,
-        trustThisDevice: true,
         parseAddonLinks: false,
         playOnAdd: true,
         playFirstSource: false,
         playFirstSourceResolution: '1080p',
         playFirstSourceMaxSizeGB: null,
-        defaultPlayer: "Internal"
+        // local preferences
+        trustThisDevice: true,
+        defaultPlayer: "Internal",
+        mainTheme: "dark-blue"
     }
 };
+
+function applyMainTheme(theme) {
+    const activeTheme = THEME_META_COLORS[theme] ? theme : 'dark-blue';
+    document.documentElement.dataset.theme = activeTheme;
+
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+        metaTheme.setAttribute('content', THEME_META_COLORS[activeTheme]);
+    }
+
+    document.querySelectorAll('[data-theme-value]').forEach((btn) => {
+        const isSelected = btn.dataset.themeValue === activeTheme;
+        btn.setAttribute('aria-pressed', String(isSelected));
+        btn.classList.toggle('ring-2', isSelected);
+        btn.classList.toggle('ring-white', isSelected);
+        btn.classList.toggle('scale-110', isSelected);
+    });
+}
 
 // GLOBAL GETTER AND SETTERS
 export function getCurrentUserSettings() {
@@ -60,7 +85,8 @@ export async function updateUserPreference(key, value) {
     userSettings.user_preferences[key] = value;
     if (key === 'playOnAdd') updatePlayOnAddUI();
     if (key.startsWith('playFirstSource')) updatePlayFirstSourceUI();
-    await saveSettings();
+    if (key === 'mainTheme') applyMainTheme(value);
+    await saveSettings({ syncCloud: key !== 'mainTheme' });
 }
 
 //#region Init Settings
@@ -103,7 +129,8 @@ export async function initializeSettings() {
 
                 playOnAdd: settings.user_preferences?.playOnAdd ?? true,
                 torboxApiKey: settings.user_preferences?.torboxApiKey || localPrefs.torboxApiKey,
-                defaultPlayer: localPrefs.defaultPlayer ?? 'Internal'
+                defaultPlayer: localPrefs.defaultPlayer ?? 'Internal',
+                mainTheme: localPrefs.mainTheme ?? 'dark-blue'
             };
         } else {
 
@@ -145,6 +172,10 @@ export async function initializeSettings() {
             .find(button => button.dataset.player === defaultPlayer);
         document.getElementById('select-player-label').textContent =
             playerButton?.querySelector('.font-bold').textContent.trim() || 'Internal';
+
+        const mainTheme = userSettings.user_preferences.mainTheme || 'dark-blue';
+        userSettings.user_preferences.mainTheme = mainTheme;
+        applyMainTheme(mainTheme);
     }
 
     attachSettingsListeners();
@@ -154,6 +185,12 @@ let settingsListenersAttached = false;
 function attachSettingsListeners() {
     if (settingsListenersAttached) return;
     settingsListenersAttached = true;
+
+    document.querySelectorAll('[data-theme-value]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            updateUserPreference('mainTheme', btn.dataset.themeValue);
+        });
+    });
 
     document.getElementById('select-player-btn').addEventListener('click', () => {
         openPlayerSelection(async (player, label) => {
@@ -224,12 +261,14 @@ function attachSettingsListeners() {
 }
 
 //#region Save Settings
-async function saveSettings() {
+async function saveSettings({ syncCloud = true } = {}) {
     userSettings.user_preferences.playOnAdd = shouldPlayOnAdd();
     const storage = getStorage();
 
     // Store based on trustDevice
     storage.setItem('user_settings', JSON.stringify(userSettings));
+
+    if (!syncCloud) return;
 
     if (appState.currentUser) {
         // Screenshot current setting so i can change the sync object without touching the RAM
@@ -239,6 +278,8 @@ async function saveSettings() {
         delete prefsToSync.trustThisDevice;
         // Keep players locally
         delete prefsToSync.defaultPlayer;
+        // Keep theme locally
+        delete prefsToSync.mainTheme;
 
         // Apply API Key privacy logic to the clone
         if (!prefsToSync.saveKeyToCloud) {
