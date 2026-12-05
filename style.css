@@ -838,7 +838,6 @@ option::checkmark {
 
 #file-picker #picker-title>div {
     flex-wrap: wrap;
-    justify-content: center;
     row-gap: 1.5rem;
 }
 
@@ -855,7 +854,6 @@ option::checkmark {
     overflow: visible;
     white-space: normal;
     overflow-wrap: anywhere;
-    text-align: center;
     text-shadow: 0 2px 8px #0005;
 }
 

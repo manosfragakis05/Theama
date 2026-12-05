@@ -1287,16 +1287,17 @@ function renderPickerView({ title, seasons, getSeason, onPlay, onShuffle, onQueu
     renderPickerSourceBadges(null);
 
     const renderGroup = (group) => {
-        const groupElement = document.getElementById('picker-episode-card-template').content.firstElementChild.cloneNode(true);
+        const groupElement = document.getElementById('picker-episode-group-template').content.firstElementChild.cloneNode(true);
         const row = groupElement.querySelector('.picker-episode-row');
-        const cardTemplate = row.querySelector('.picker-episode-card');
+        const cardTemplate = document.getElementById('episode-card-template').content.firstElementChild;
+        
         groupElement.querySelector('.picker-group-title').textContent = group.title;
+        groupElement.setAttribute('aria-label', group.title);
+        
         const queueGroupButton = groupElement.querySelector('.picker-group-queue');
         queueGroupButton.setAttribute('aria-label', `Queue ${group.title}`);
         queueGroupButton.addEventListener('click', () => onGroupQueue(group));
-        groupElement.setAttribute('aria-label', group.title);
         row.setAttribute('aria-label', group.title);
-        row.replaceChildren();
 
         group.episodes.forEach(episode => {
             const card = cardTemplate.cloneNode(true);
@@ -1419,7 +1420,7 @@ function renderPickerView({ title, seasons, getSeason, onPlay, onShuffle, onQueu
                         onEpisodeDownload(episode, percent => {
                             showActiveDownloadUi(card, getActiveDownloadKey(episode), percent);
                         });
-                    } else if(btn.dataset.action === 'cancel-download') {
+                    } else if (btn.dataset.action === 'cancel-download') {
                         cancelActiveDownload(episode);
                     } else {
                         onEpisodeQueue(episode);

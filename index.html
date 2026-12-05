@@ -1545,7 +1545,7 @@
             style="color: var(--badge-color, #cbd5e1); background-color: var(--badge-bg, #1e293b); border-color: var(--badge-border, #334155);"></span>
     </template>
 
-    <template id="picker-episode-card-template">
+    <template id="picker-episode-group-template">
         <section class="picker-episode-group col-span-full w-full min-w-0 select-none" aria-label="Episode group">
             <div class="mb-2 flex min-w-0 flex-wrap items-center justify-between gap-3">
                 <h3 class="picker-group-title min-w-0 text-lg font-bold text-slate-200">Episodes</h3>
@@ -1559,99 +1559,98 @@
             </div>
             <div class="picker-episode-row draggable-row custom-scrollbar flex w-full min-w-0 items-start gap-4 overflow-x-auto overscroll-x-contain px-1 py-3 cursor-grab active:cursor-grabbing rounded-lg"
                 tabindex="-1" role="list" aria-label="Files and episodes">
-                <!-- Clone this card within its group row. Use data-artwork="poster" for portrait artwork. -->
-                <article data-artwork="thumbnail" role="listitem"
-                    class="picker-episode-card group relative flex w-48 min-w-0 flex-none flex-col rounded-xl cursor-pointer md:w-64 lg:w-72 data-[artwork=poster]:w-40 md:data-[artwork=poster]:w-48 lg:data-[artwork=poster]:w-56">
-                    <div
-                        class="picker-episode-artwork relative aspect-video w-full shrink-0 overflow-hidden rounded-xl bg-slate-900 group-data-[artwork=poster]:aspect-[2/3]">
-                        <img loading="lazy" draggable="false"
-                            class="absolute inset-0 h-full w-full object-cover transition-opacity md:group-hover:opacity-60 md:group-focus-within:opacity-60"
-                            alt="">
-                        <span
-                            class="picker-episode-watched pointer-events-none absolute right-2 top-2 z-20 hidden h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg flex"
-                            role="img" aria-label="Watched" title="Watched">
-                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                aria-hidden="true">
-                                <path d="m5 12 4 4L19 6" stroke-width="3" stroke-linecap="round"
-                                    stroke-linejoin="round" />
-                            </svg>
-                        </span>
-                        <div
-                            class="absolute inset-0 z-10 hidden items-center justify-center gap-3 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 md:flex">
-                            <button type="button" data-action="download"
-                                class="flex h-10 w-10 items-center justify-center rounded-full border border-slate-600 bg-slate-800/90 text-white shadow-xl transition-colors hover:bg-slate-700"
-                                title="Download to Device">
-                                <svg class="h-[22px] w-[22px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                                </svg>
-                            </button>
-                            <button type="button" data-action="queue"
-                                class="flex h-10 w-10 items-center justify-center rounded-full border border-slate-600 bg-slate-800/90 text-white shadow-xl transition-colors hover:bg-slate-700"
-                                title="Add to Queue">
-                                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M12 4v16m8-8H4" />
-                                </svg>
-                            </button>
-                        </div>
-                        <div
-                            class="picker-episode-size pointer-events-none absolute bottom-2 right-2 rounded bg-black/80 px-2 py-1 text-xs font-bold text-white">
-                        </div>
-                        <span
-                            class="picker-episode-badge pointer-events-none absolute bottom-2 left-2 z-20 max-w-[calc(100%-1rem)] whitespace-nowrap rounded bg-black/70 px-1.5 py-0.5 text-xs font-bold tracking-[0.03em] text-white tabular-nums [text-shadow:0_1px_2px_rgba(0,0,0,0.95)]">
-                        </span>
-                    </div>
-                    <div class="pointer-events-none flex min-w-0 flex-1 flex-col gap-1 px-1 pt-2 pb-1">
-                        <div class="picker-episode-progress mb-1 hidden h-1 w-full overflow-hidden rounded-full bg-slate-700"
-                            role="progressbar" aria-label="Playback progress" aria-valuemin="0" aria-valuemax="100">
-                            <div class="picker-episode-progress-fill h-full bg-blue-500"></div>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-1.5">
-                            <span
-                                class="picker-episode-extended hidden max-w-full rounded bg-rose-600 px-2 py-0.5 text-xs font-bold text-white">Extended</span>
-                        </div>
-                        <p
-                            class="picker-episode-title min-h-10 line-clamp-2 text-sm font-medium leading-5 text-slate-300 group-hover:text-white">
-                        </p>
-                        <div class="flex items-center gap-2 text-xs font-medium text-blue-300">
-                            <p class="picker-episode-download-progress peer order-2 hidden" aria-live="polite"></p>
-                            <span class="order-1 hidden peer-[:not(.hidden)]:inline">Downloading</span>
-                            <button type="button" data-action="cancel-download"
-                                class="pointer-events-auto order-3 hidden peer-[:not(.hidden)]:inline-flex items-center justify-center rounded p-1 text-slate-400 hover:bg-slate-700 hover:text-white"
-                                aria-label="Cancel download" title="Cancel download">
-                                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                    aria-hidden="true">
-                                    <path d="m6 6 12 12M18 6 6 18" stroke-width="2" stroke-linecap="round"></path>
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
-                    <div popover="auto"
-                        class="picker-episode-menu fixed inset-auto m-0 w-48 rounded-xl border border-slate-700 bg-slate-900 p-1.5 text-slate-200 shadow-xl md:!hidden"
-                        role="group" aria-label="Episode actions">
-                        <button type="button" data-action="download"
-                            class="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
-                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                                aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0-4-4m4 4V4" />
-                            </svg>
-                            Download
-                        </button>
-                        <button type="button" data-action="queue"
-                            class="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
-                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                                aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M12 4v16m8-8H4" />
-                            </svg>
-                            Queue
-                        </button>
-                    </div>
-                </article>
             </div>
         </section>
+    </template>
+
+    <!-- Use data-artwork="poster" for portrait artwork. -->
+    <template id="episode-card-template">
+        <article data-artwork="thumbnail" role="listitem"
+            class="picker-episode-card group relative flex w-48 min-w-0 flex-none flex-col rounded-xl cursor-pointer md:w-64 lg:w-72 data-[artwork=poster]:w-40 md:data-[artwork=poster]:w-48 lg:data-[artwork=poster]:w-56">
+            <div
+                class="picker-episode-artwork relative aspect-video w-full shrink-0 overflow-hidden rounded-xl bg-slate-900 group-data-[artwork=poster]:aspect-[2/3]">
+                <img loading="lazy" draggable="false"
+                    class="absolute inset-0 h-full w-full object-cover transition-opacity md:group-hover:opacity-60 md:group-focus-within:opacity-60"
+                    alt="">
+                <span
+                    class="picker-episode-watched pointer-events-none absolute right-2 top-2 z-20 hidden h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg flex"
+                    role="img" aria-label="Watched" title="Watched">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+                        <path d="m5 12 4 4L19 6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                </span>
+                <div
+                    class="absolute inset-0 z-10 hidden items-center justify-center gap-3 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 md:flex">
+                    <button type="button" data-action="download"
+                        class="flex h-10 w-10 items-center justify-center rounded-full border border-slate-600 bg-slate-800/90 text-white shadow-xl transition-colors hover:bg-slate-700"
+                        title="Download to Device">
+                        <svg class="h-[22px] w-[22px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                        </svg>
+                    </button>
+                    <button type="button" data-action="queue"
+                        class="flex h-10 w-10 items-center justify-center rounded-full border border-slate-600 bg-slate-800/90 text-white shadow-xl transition-colors hover:bg-slate-700"
+                        title="Add to Queue">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                        </svg>
+                    </button>
+                </div>
+                <div
+                    class="picker-episode-size empty:hidden pointer-events-none absolute bottom-2 right-2 rounded bg-black/80 px-2 py-1 text-xs font-bold text-white">
+                </div>
+                <span
+                    class="picker-episode-badge empty:hidden pointer-events-none absolute bottom-2 left-2 z-20 max-w-[calc(100%-1rem)] whitespace-nowrap rounded bg-black/70 px-1.5 py-0.5 text-xs font-bold tracking-[0.03em] text-white tabular-nums [text-shadow:0_1px_2px_rgba(0,0,0,0.95)]">
+                </span>
+            </div>
+            <div class="pointer-events-none flex min-w-0 flex-1 flex-col gap-1 px-1 pt-2 pb-1">
+                <div class="picker-episode-progress mb-1 hidden h-1 w-full overflow-hidden rounded-full bg-slate-700"
+                    role="progressbar" aria-label="Playback progress" aria-valuemin="0" aria-valuemax="100">
+                    <div class="picker-episode-progress-fill h-full bg-blue-500"></div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <span
+                        class="picker-episode-extended hidden max-w-full rounded bg-rose-600 px-2 py-0.5 text-xs font-bold text-white">Extended</span>
+                </div>
+                <p
+                    class="picker-episode-title min-h-10 line-clamp-2 text-sm font-medium leading-5 text-slate-300 group-hover:text-white">
+                </p>
+                <div class="flex items-center gap-2 text-xs font-medium text-blue-300">
+                    <p class="picker-episode-download-progress peer order-2 hidden" aria-live="polite"></p>
+                    <span class="order-1 hidden peer-[:not(.hidden)]:inline">Downloading</span>
+                    <button type="button" data-action="cancel-download"
+                        class="pointer-events-auto order-3 hidden peer-[:not(.hidden)]:inline-flex items-center justify-center rounded p-1 text-slate-400 hover:bg-slate-700 hover:text-white"
+                        aria-label="Cancel download" title="Cancel download">
+                        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            aria-hidden="true">
+                            <path d="m6 6 12 12M18 6 6 18" stroke-width="2" stroke-linecap="round"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <div popover="auto"
+                class="picker-episode-menu fixed inset-auto m-0 w-48 rounded-xl border border-slate-700 bg-slate-900 p-1.5 text-slate-200 shadow-xl md:!hidden"
+                role="group" aria-label="Episode actions">
+                <button type="button" data-action="download"
+                    class="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
+                    <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                        aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0-4-4m4 4V4" />
+                    </svg>
+                    Download
+                </button>
+                <button type="button" data-action="queue"
+                    class="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
+                    <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                        aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                    </svg>
+                    Queue
+                </button>
+            </div>
+        </article>
     </template>
 
     <div id="stream-picker-modal"
@@ -1698,12 +1697,11 @@
             </div>
         </div>
 
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 relative z-10 -mt-32 md:-mt-48 pb-20">
+        <div class="max-w-7xl mx-auto lg:mx-0 px-4 sm:px-6 relative z-10 -mt-32 md:-mt-48 pb-20">
             <div class="flex flex-col md:flex-row gap-8 md:gap-12 items-center md:items-start">
 
                 <div id="media-poster"
                     class="shrink-0 w-[60vw] sm:w-[220px] md:w-[260px] lg:w-[320px] aspect-[2/3] relative rounded-2xl overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.5)] border border-slate-700/50 bg-slate-800">
-
                     <img id="detail-poster" src="" class="absolute inset-0 w-full h-full object-cover" alt="Poster">
                 </div>
 
@@ -1743,37 +1741,6 @@
                         </p>
                     </div>
 
-                    <div id="media-seasons" class="hidden w-full max-w-4xl mt-2 text-left">
-                        <div class="tv-controls-container flex flex-col w-full">
-
-                            <!-- Season Dropdown -->
-                            <div class="tmdb-season-wrapper relative w-fit max-w-full mb-3 z-40">
-                                <button id="season-dropdown-btn"
-                                    class="w-full bg-slate-800/80 backdrop-blur text-white px-3 py-2 rounded-lg border border-slate-700 outline-none hover:border-blue-500 shadow shadow-black/20 font-semibold flex justify-between items-center gap-4 text-left group transition-colors">
-                                    <span id="season-dropdown-text" class="text-sm break-words">Season 1</span>
-                                    <svg id="season-dropdown-chevron"
-                                        class="w-6 h-6 text-slate-400 group-hover:text-white flex-shrink-0 transition-transform duration-200"
-                                        fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M19 9l-7 7-7-7"></path>
-                                    </svg>
-                                </button>
-
-                                <div id="season-dropdown-menu"
-                                    class="hidden custom-scrollbar absolute top-full left-0 min-w-full mt-1.5 bg-slate-800/95 backdrop-blur-xl border border-slate-700 rounded-lg shadow-xl overflow-x-hidden max-h-60 overflow-y-auto z-50 break-words whitespace-normal">
-                                    <!-- Season buttons will be injected here -->
-                                </div>
-                            </div>
-
-                            <!-- Episode List -->
-                            <div id="episode-list-container"
-                                class="draggable-row custom-scrollbar flex gap-3 overflow-x-auto pb-4 w-full relative z-0">
-                                <!-- Episode cards will be injected here -->
-                            </div>
-
-                        </div>
-                    </div>
-
                     <div id="media-action"
                         class="flex flex-wrap justify-center md:justify-start gap-4 mt-8 w-full max-w-4xl">
                         <button id="add-library-btn"
@@ -1793,9 +1760,41 @@
                     </div>
 
                 </div>
+            </div> <!-- <-- Close the md:flex-row container HERE -->
+
+            <div id="media-seasons"
+                class="hidden mt-10 md:mt-12 border-t border-slate-700/50 pt-6 w-full lg:w-[calc(100vw-3rem)] text-left">
+                <div class="tv-controls-container flex flex-col w-full">
+
+                    <!-- Season Dropdown -->
+                    <div class="tmdb-season-wrapper relative w-fit max-w-full mb-3 z-40">
+                        <button id="season-dropdown-btn"
+                            class="w-full bg-slate-800/80 backdrop-blur text-white px-3 py-2 rounded-lg border border-slate-700 outline-none hover:border-blue-500 shadow shadow-black/20 font-semibold flex justify-between items-center gap-4 text-left group transition-colors">
+                            <span id="season-dropdown-text" class="text-sm break-words">Season 1</span>
+                            <svg id="season-dropdown-chevron"
+                                class="w-6 h-6 text-slate-400 group-hover:text-white flex-shrink-0 transition-transform duration-200"
+                                fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M19 9l-7 7-7-7"></path>
+                            </svg>
+                        </button>
+
+                        <div id="season-dropdown-menu"
+                            class="hidden custom-scrollbar absolute top-full left-0 min-w-full mt-1.5 bg-slate-800/95 backdrop-blur-xl border border-slate-700 rounded-lg shadow-xl overflow-x-hidden max-h-60 overflow-y-auto z-50 break-words whitespace-normal">
+                            <!-- Season buttons will be injected here -->
+                        </div>
+                    </div>
+
+                    <!-- Episode List -->
+                    <div id="episode-list-container"
+                        class="draggable-row custom-scrollbar flex gap-4 overflow-x-auto py-3 px-3 w-full relative z-0">
+                        <!-- Episode cards will be injected here -->
+                    </div>
+
+                </div>
             </div>
 
-            <section id="detail-anilist-related" class="hidden mt-10 w-full min-w-0 text-left"
+            <section id="detail-anilist-related" class="hidden mt-10 w-full lg:w-[calc(100vw-3rem)] min-w-0 text-left"
                 aria-labelledby="detail-anilist-related-heading" aria-busy="false">
                 <div class="flex flex-wrap items-center justify-between gap-3 mb-2">
                     <h2 id="detail-anilist-related-heading" class="text-lg font-bold text-slate-200">Related</h2>
@@ -1811,7 +1810,8 @@
                     tabindex="0" aria-label="Related anime"></div>
             </section>
 
-            <section id="detail-anilist-recommendations" class="hidden mt-10 w-full min-w-0 text-left"
+            <section id="detail-anilist-recommendations"
+                class="hidden mt-10 w-full lg:w-[calc(100vw-3rem)] min-w-0 text-left"
                 aria-labelledby="detail-anilist-recommendations-heading" aria-busy="false">
                 <div class="flex flex-wrap items-center justify-between gap-3 mb-2">
                     <h2 id="detail-anilist-recommendations-heading" class="text-lg font-bold text-slate-200">
@@ -1827,25 +1827,7 @@
                 <div class="anilist-media-track draggable-row custom-scrollbar flex gap-4 overflow-x-auto overscroll-x-contain py-4 px-1 w-full"
                     tabindex="0" aria-label="AniList recommendations"></div>
             </section>
-        </div>
-
-        <template id="episode-card-template">
-            <div
-                class="episode-card relative flex-none w-48 md:w-64 rounded-xl border-2 border-slate-700/50 overflow-hidden flex flex-col bg-slate-800/40 shrink-0 cursor-pointer hover:border-blue-400 hover:shadow-[0_0_15px_rgba(59,130,246,0.3)] group select-none">
-
-                <div class="relative aspect-video w-full bg-slate-900 flex-shrink-0">
-                    <img class="ep-thumbnail absolute inset-0 w-full h-full object-cover" draggable="false"
-                        loading="lazy">
-
-                    <span
-                        class="ep-duration hidden absolute bottom-1.5 right-1.5 bg-black/80 backdrop-blur-md text-white text-[10px] font-bold px-1.5 py-0.5 rounded shadow-md z-10"></span>
-                </div>
-
-                <div class="p-3 h-14 flex flex-col justify-start">
-                    <p class="ep-title text-xs text-slate-300 line-clamp-2 font-medium leading-tight"></p>
-                </div>
-            </div>
-        </template>
+        </div> <!-- <-- Remove the extra </div> that was down here -->
     </div>
 
     <template id="home-hero-message-template">

@@ -125,6 +125,7 @@ async function checkFullData(mediaObject, current = detailGeneration) {
                         episodeNumber: ep.episode_number,
                         title: ep.name,
                         thumbnail: ep.still_path ? `https://image.tmdb.org/t/p/w300${ep.still_path}` : null,
+                        rating: ep.vote_average,
                         duration: ep.runtime
                     }))
                 }));
@@ -179,11 +180,11 @@ async function checkFullData(mediaObject, current = detailGeneration) {
             if ((mediaObject.type === 'series' || mediaObject.type === "tv") && listContainer) {
                 dropdownText.textContent = "Error";
                 listContainer.innerHTML = `
-                    <div class="py-10 text-center col-span-full">
-                        <p class="text-red-400 font-semibold mb-1">Failed to load episodes.</p>
-                        <p class="text-slate-400 text-sm text-balance">The metadata provider might be down or missing this show.</p>
-                    </div>
-                `;
+                <div class="w-full py-10 text-center">
+                    <p class="text-red-400 font-semibold mb-1">Failed to load episodes.</p>
+                    <p class="text-slate-400 text-sm text-balance">The metadata provider might be down or missing this show.</p>
+                </div>
+            `;
             }
         }
     } else if (mediaObject.baseUrl) {
@@ -252,6 +253,7 @@ async function checkFullData(mediaObject, current = detailGeneration) {
                         title: vid.title || vid.name || `Episode ${vid.episode}`,
                         thumbnail: vid.thumbnail,
                         overview: vid.overview || vid.description,
+                        rating: vid.vote_average,
                         duration: vid.runtime
                     });
                 });
@@ -573,7 +575,10 @@ export function renderSeason(mediaObject) {
     const dropdownMenu = document.getElementById('season-dropdown-menu');
     const chevron = document.getElementById('season-dropdown-chevron');
     const listContainer = document.getElementById('episode-list-container');
-    const template = document.getElementById('episode-card-template');
+
+    const cardTemplate = document.getElementById('episode-card-template').content.firstElementChild.cloneNode(true);
+    cardTemplate.querySelector('[data-action="download"]')?.parentElement.remove();
+    cardTemplate.querySelector('.picker-episode-menu')?.remove();
 
     dropdownText.textContent = activeSeasonData.name || `Season ${activeSeasonData.seasonNumber}`;
     dropdownBtn.disabled = false;
@@ -591,6 +596,8 @@ export function renderSeason(mediaObject) {
         dropdownMenu.classList.toggle('hidden');
         chevron.classList.toggle('rotate-180');
     };
+
+    const activeCardClasses = ['scale-105', 'bg-slate-800/70'];
 
     dropdownMenu.innerHTML = mediaObject.seasons.map(season => {
         const isActive = season.seasonNumber === mediaObject.activeSeason;
@@ -626,33 +633,27 @@ export function renderSeason(mediaObject) {
     listContainer.replaceChildren();
 
     activeSeasonData.episodes.forEach(ep => {
-        const clone = template.content.cloneNode(true);
-        const card = clone.querySelector('.episode-card');
-        const titleEl = clone.querySelector('.ep-title');
-        const thumbEl = clone.querySelector('.ep-thumbnail');
-        const durationEl = clone.querySelector('.ep-duration');
-
-        // 1. Grab the parent div that holds the image
-        const imageWrapper = thumbEl.parentElement;
+        const card = cardTemplate.cloneNode(true);
+        const titleEl = card.querySelector('.picker-episode-title');
+        const thumbEl = card.querySelector('.picker-episode-artwork img');
+        const durationEl = card.querySelector('.picker-episode-size');
+        const ratingEl = card.querySelector('.picker-episode-badge');
 
         titleEl.textContent = `${ep.episodeNumber}. ${ep.title || `Episode ${ep.episodeNumber}`}`;
 
-        // 2. Adjust for Collections
+        // Adjust for Collections using the template's built-in poster mode
         if (mediaObject.isCollection) {
             titleEl.textContent = `${ep.title}`;
-            imageWrapper.classList.remove('aspect-video');
-            imageWrapper.classList.add('aspect-[2/3]');
-
-            card.classList.remove('w-48', 'md:w-64');
-            card.classList.add('w-32', 'md:w-44');
+            card.dataset.artwork = 'poster';
         }
-
 
         if (ep.thumbnail) {
             thumbEl.src = ep.thumbnail;
         } else {
             thumbEl.style.display = 'none';
         }
+
+        ratingEl.textContent = ep?.rating ? `${ep.rating.toFixed(1)}/10` : ratingEl.classList.add('hidden');
 
         if (ep.duration) {
             const durationStr = String(ep.duration).toLowerCase();
@@ -661,25 +662,23 @@ export function renderSeason(mediaObject) {
             } else {
                 durationEl.textContent = `${ep.duration}m`;
             }
-
             durationEl.classList.remove('hidden');
         }
 
         if (ep.episodeNumber === mediaObject.activeEpisode) {
-            card.classList.add('border-blue-500', 'bg-blue-500/10', 'shadow-[0_0_15px_rgba(59,130,246,0.3)]');
-            card.classList.remove('border-slate-700/50', 'bg-slate-800/40');
+            card.classList.remove('border-transparent');
+            card.classList.add(...activeCardClasses);
         }
 
         card.onclick = () => {
             mediaObject.activeEpisode = ep.episodeNumber;
 
-            // Instantly swap CSS classes
-            listContainer.querySelectorAll('.episode-card').forEach(c => {
-                c.classList.remove('border-blue-500', 'bg-blue-500/10', 'shadow-[0_0_15px_rgba(59,130,246,0.3)]');
-                c.classList.add('border-slate-700/50', 'bg-slate-800/40');
+            listContainer.querySelectorAll('.picker-episode-card').forEach(c => {
+                c.classList.remove(...activeCardClasses);
+                c.classList.add('border-transparent');
             });
-            card.classList.add('border-blue-500', 'bg-blue-500/10', 'shadow-[0_0_15px_rgba(59,130,246,0.3)]');
-            card.classList.remove('border-slate-700/50', 'bg-slate-800/40');
+            card.classList.remove('border-transparent');
+            card.classList.add(...activeCardClasses);
 
             // TMDB ONLY
             if (mediaObject.animeMappings) updateActiveKitsuMapping(mediaObject);
@@ -689,13 +688,11 @@ export function renderSeason(mediaObject) {
 
             // --- COLLECTION ---
             if (mediaObject.isCollection) {
-                // 1. Update the master object with basic data
                 mediaObject.id = ep.id;
                 mediaObject.title = ep.title;
                 mediaObject.overview = ep.overview;
                 mediaObject.poster = ep.thumbnail;
 
-                // Clear out old deep data so the next movie doesn't flash the previous movie's cast/rating
                 mediaObject.cast = '';
                 mediaObject.runtime = '';
                 mediaObject.rating = '';
@@ -707,7 +704,7 @@ export function renderSeason(mediaObject) {
             }
         };
 
-        listContainer.appendChild(clone);
+        listContainer.appendChild(card);
     });
 }
 
