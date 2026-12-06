@@ -32,6 +32,7 @@ export async function openMasterDetail(mediaObject) {
     mediaStore.clear();
 
     // Render UI
+    console.log("Initial data", mediaObject);
     renderMasterDetailView(mediaObject);
     loadAniListDetailRows(mediaObject, openMasterDetail);
 
@@ -187,8 +188,11 @@ async function checkFullData(mediaObject, current = detailGeneration) {
             `;
             }
         }
+
+        //===========================
+        // STREMIO ADDON ROUTE
+        //============================
     } else if (mediaObject.baseUrl) {
-        // --- STREMIO ADDON ROUTE ---
         try {
             const url = `${mediaObject.baseUrl}/meta/${mediaObject.type}/${mediaObject.id}.json`;
             const res = await smartFetch(url);
@@ -197,31 +201,18 @@ async function checkFullData(mediaObject, current = detailGeneration) {
             const data = await res.json();
             if (current !== detailGeneration) return;
             const meta = data.meta;
-
             if (!meta) return;
-
-            // Set tmdb id and save in cloud for merging
-            let tmdbId = meta._tmdbId || meta.tmdb_id || meta.tmdbId || mediaObject.tmdbId;
-            const imdbId = meta._imdbId || meta.imdb_id || meta.imdbId;
-            if (!tmdbId && imdbId) {
-                const url = `https://api.themoviedb.org/3/find/${imdbId}?api_key=${TMDB_KEY}&external_source=imdb_id`;
-                const response = await fetch(url);
-                const data = await response.json();
-                if (current !== detailGeneration) return;
-
-                const results = mediaObject.type === 'movie'
-                    ? data.movie_results
-                    : data.tv_results;
-
-                tmdbId = results?.[0]?.id ?? null;
-            }
 
             const rawCast = meta.app_extras?.cast || meta.cast;
             const formattedCast = Array.isArray(rawCast)
                 ? rawCast.slice(0, 5).map(c => c.name || c).join(', ')
                 : '';
 
-            // 1. Fill in missing details (Mapping Stremio keys to your keys)
+            const prevSnapshot = JSON.stringify([
+                mediaObject.overview, mediaObject.year, mediaObject.runtime,
+                mediaObject.rating, mediaObject.backdrop, mediaObject.cast, mediaObject.genre
+            ]);
+
             mediaObject.overview ||= meta.description || '';
             mediaObject.year ||= meta.year || '';
             mediaObject.runtime ||= meta.runtime || '';
@@ -230,25 +221,20 @@ async function checkFullData(mediaObject, current = detailGeneration) {
             mediaObject.cast ||= formattedCast || '';
             mediaObject.genre ||= Array.isArray(meta.genres) ? meta.genres[0] : meta.genres || '';
 
+            const heroChanged = prevSnapshot !== JSON.stringify([
+                mediaObject.overview, mediaObject.year, mediaObject.runtime,
+                mediaObject.rating, mediaObject.backdrop, mediaObject.cast, mediaObject.genre
+            ]);
 
-            // 2. Handle TV Seasons
-            if (mediaObject.type === 'series' && meta.videos && meta.videos.length > 0) {
+            if (mediaObject.type === 'series' && meta.videos?.length > 0) {
                 const seasonsMap = {};
-
-                // Group Stremio's flat video array into seasons
                 meta.videos.forEach(vid => {
                     const sNum = vid.season ?? 1;
-
                     if (!seasonsMap[sNum]) {
-                        seasonsMap[sNum] = {
-                            seasonNumber: sNum,
-                            name: `Season ${sNum}`,
-                            episodes: []
-                        };
+                        seasonsMap[sNum] = { seasonNumber: sNum, name: `Season ${sNum}`, episodes: [] };
                     }
-
                     seasonsMap[sNum].episodes.push({
-                        id: vid.id, // Keep the raw Stremio ID (e.g., tt12345:1:1) for stream scrapers!
+                        id: vid.id,
                         episodeNumber: vid.episode ?? 1,
                         title: vid.title || vid.name || `Episode ${vid.episode}`,
                         thumbnail: vid.thumbnail,
@@ -258,21 +244,17 @@ async function checkFullData(mediaObject, current = detailGeneration) {
                     });
                 });
 
-                // Sort seasons and episodes numerically
                 const sortedSeasons = Object.values(seasonsMap).sort((a, b) => a.seasonNumber - b.seasonNumber);
                 sortedSeasons.forEach(s => s.episodes.sort((a, b) => a.episodeNumber - b.episodeNumber));
 
                 mediaObject.seasons = sortedSeasons;
-
                 const defaultSeason = sortedSeasons.find(s => s.seasonNumber > 0) || sortedSeasons[0];
                 mediaObject.activeSeason = defaultSeason?.seasonNumber ?? 1;
                 mediaObject.activeEpisode = defaultSeason?.episodes[0]?.episodeNumber ?? 1;
-
                 mediaObject.activeEpisodeId = defaultSeason?.episodes[0]?.id;
 
                 renderSeason(mediaObject);
             } else if (mediaObject.type === 'series') {
-                // Stop the spinner if the addon has no episodes
                 const listContainer = document.getElementById('episode-list-container');
                 const dropdownText = document.getElementById('season-dropdown-text');
                 if (listContainer) {
@@ -281,9 +263,11 @@ async function checkFullData(mediaObject, current = detailGeneration) {
                 }
             }
 
+            const directTmdbId = meta._tmdbId || meta.tmdb_id || meta.tmdbId || mediaObject.tmdbId || null;
+
             mediaStore.set({
                 id: mediaObject.id,
-                tmdbId: tmdbId,
+                tmdbId: directTmdbId,
                 title: mediaObject.title,
                 type: mediaObject.type,
                 year: mediaObject.year,
@@ -291,8 +275,10 @@ async function checkFullData(mediaObject, current = detailGeneration) {
                 baseUrl: mediaObject.baseUrl
             });
 
-            // update the UI with the enriched data
-            renderMasterDetailView(mediaObject);
+            // Only re-render hero UI if new metadata actually filled in blanks
+            if (heroChanged) {
+                renderMasterDetailView(mediaObject);
+            }
         } catch (e) {
             if (current !== detailGeneration) return;
             console.error("Detail Fetch Error:", e);
@@ -545,6 +531,8 @@ function renderMasterDetailView(mediaObject) {
         }
     };
 
+    console.log(mediaObject);
+
     // Fill Data Using the Helper
     updateField(ui.title, mediaObject.title);
     updateField(ui.runtime, mediaObject.runtime);
@@ -559,9 +547,14 @@ function renderMasterDetailView(mediaObject) {
     if (ui.poster && mediaObject.poster) {
         ui.poster.src = mediaObject.poster;
     }
+    // Inside renderMasterDetailView(mediaObject):
     if (ui.backdrop) {
         const backdrop = originalBackdropUrl(mediaObject.backdrop);
-        ui.backdrop.style.backgroundImage = backdrop ? `url('${backdrop}')` : 'none';
+        if (backdrop) {
+            ui.backdrop.src = backdrop;
+        } else {
+            ui.backdrop.removeAttribute('src');
+        }
     }
 }
 
@@ -723,7 +716,7 @@ export function closeMovieDetail() {
         mediaStore.clear();
 
         document.getElementById('detail-poster').src = '';
-        document.getElementById('detail-backdrop').style.backgroundImage = 'none';
+        document.getElementById('detail-backdrop').removeAttribute('src');
 
         document.getElementById('episode-list-container').replaceChildren();
 

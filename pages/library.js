@@ -367,18 +367,19 @@ function updateCardMetadata(card, item) {
         image.classList.remove('hidden');
         fallback.classList.add('hidden');
     }
-    updateAddLibraryButton(card, item);
+    //updateAddLibraryButton(card, item);
 }
 
-function updateAddLibraryButton(card, item) {
-    const button = card.querySelector('[data-action="add-library"]');
-    const id = item.tmdbId?.id;
-    button.classList.toggle('hidden', !Number.isSafeInteger(id) || id <= 0);
-    if (button.getAttribute('aria-busy') === 'true') return;
-    const label = button.dataset.added === 'true' ? 'Added to library' : `Add ${item.name} to library`;
-    button.title = label;
-    button.setAttribute('aria-label', label);
-}
+// CANT ADD WITHOUT FULL DATA TIO STREMIO ADDONS
+//function updateAddLibraryButton(card, item) {
+//    const button = card.querySelector('[data-action="add-library"]');
+//    const id = item.tmdbId?.id;
+//    button.classList.toggle('hidden', !Number.isSafeInteger(id) || id <= 0);
+//    if (button.getAttribute('aria-busy') === 'true') return;
+//    const label = button.dataset.added === 'true' ? 'Added to library' : `Add ${item.name} to library`;
+//    button.title = label;
+//    button.setAttribute('aria-label', label);
+//}
 
 function renderItem(item) {
     const context = getMetadataContext();
@@ -390,9 +391,7 @@ function renderItem(item) {
         item.mediaText,
         item.size
     );
-    card.querySelector('[data-action="download"]')?.remove();
     if (t.torboxType === 'usenet') card.querySelector('.library-type').textContent = `${item.mediaText} · Usenet`;
-    updateAddLibraryButton(card, item);
 
     // Handle Clicks cleanly
     card.addEventListener('click', async (event) => {
@@ -407,40 +406,6 @@ function renderItem(item) {
         });
 
         // Handle Actions
-        if (btn?.dataset.action === 'add-library') {
-            event.stopPropagation();
-            if (btn.disabled || context !== getMetadataContext() || !card.isConnected) return;
-            if (!Number.isSafeInteger(item.tmdbId?.id) || item.tmdbId.id <= 0) return;
-            if (!appState.currentUser) {
-                showToast('Sign in to add cloud items to your library.', 'error');
-                return;
-            }
-
-            btn.disabled = true;
-            btn.title = 'Adding to library…';
-            btn.setAttribute('aria-label', 'Adding to library');
-            btn.setAttribute('aria-busy', 'true');
-
-            try {
-                const saved = await addToAppLibrary(getLibraryData(), t?.hash);
-                console.log(saved, getLibraryData());
-
-                if (saved && context === getMetadataContext() && card.isConnected) {
-                    btn.dataset.added = 'true';
-                    btn.querySelector('path').setAttribute('d', 'M5 12l4 4L19 6');
-                    btn.classList.remove('text-white');
-                    btn.classList.add('text-emerald-300');
-                    showToast('Added to your library.', 'success');
-                }
-            } catch (error) {
-                if (context === getMetadataContext()) showToast(error.message || 'Could not add this item to your library.', 'error');
-            } finally {
-                btn.removeAttribute('aria-busy');
-                btn.disabled = btn.dataset.added === 'true';
-                updateAddLibraryButton(card, item);
-            }
-            return;
-        }
         if (btn?.dataset.action === 'delete') {
             event.stopPropagation();
 
@@ -470,59 +435,5 @@ function renderItem(item) {
     });
 
     return card;
-}
-//#endregion
-
-
-
-//#region Local files
-function attemptOpenScheme(schemeUrl, timeout = 500) {
-    return new Promise((resolve) => {
-        let backgrounded = false;
-        const onVisibilityChange = () => {
-            if (document.hidden) backgrounded = true;
-        };
-        document.addEventListener('visibilitychange', onVisibilityChange);
-
-        window.location.href = schemeUrl;
-
-        setTimeout(() => {
-            document.removeEventListener('visibilitychange', onVisibilityChange);
-            resolve(backgrounded);
-        }, timeout);
-    });
-}
-
-async function openWithBrowserFallbackChain(url, shareTitle) {
-    const chromeUrl = url.replace(/^https:\/\//, 'googlechromes://')
-        .replace(/^http:\/\//, 'googlechrome://');
-    const braveUrl = `brave://open-url?url=${encodeURIComponent(url)}`;
-    const firefoxUrl = `firefox://open-url?url=${encodeURIComponent(url)}`;
-
-    if (await attemptOpenScheme(chromeUrl)) return;
-    if (await attemptOpenScheme(braveUrl)) return;
-    if (await attemptOpenScheme(firefoxUrl)) return;
-
-    // None of the three appear installed — fall back to the share sheet
-    if (navigator.share) {
-        try {
-            await navigator.share({ url, title: shareTitle });
-        } catch (shareErr) {
-            showToast("Open this link in Safari to download.", "info");
-        }
-    } else {
-        showToast("Downloads don't work in the installed app — open this site in Safari instead.", "info");
-    }
-}
-
-function isIOS() {
-    const ua = navigator.userAgent;
-    const isIPad = ua.includes('Macintosh') && navigator.maxTouchPoints > 1;
-    return /iPad|iPhone|iPod/.test(ua) || isIPad;
-}
-
-function isStandalonePWA() {
-    return window.matchMedia('(display-mode: standalone)').matches
-        || window.navigator.standalone === true;
 }
 //#endregion

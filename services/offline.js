@@ -174,8 +174,9 @@ async function renderShowContents(showFolder, showName, contents) {
         return;
     }
 
-    const template = document.getElementById('picker-episode-card-template');
-    if (!template?.content.firstElementChild) {
+    const groupTemplate = document.getElementById('picker-episode-group-template');
+    const cardTemplateEl = document.getElementById('episode-card-template');
+    if (!groupTemplate?.content.firstElementChild || !cardTemplateEl?.content.firstElementChild) {
         throw new Error('Episode card template is unavailable.');
     }
 
@@ -192,12 +193,11 @@ async function renderShowContents(showFolder, showName, contents) {
         : null;
     if (selector) header.append(selector);
 
-    const groupElement = template.content.firstElementChild.cloneNode(true);
+    const groupElement = groupTemplate.content.firstElementChild.cloneNode(true);
     groupElement.querySelector('.mb-2')?.remove();
     const row = groupElement.querySelector('.picker-episode-row');
-    const cardTemplate = row.querySelector('.picker-episode-card');
+    const cardTemplate = cardTemplateEl.content.firstElementChild;
     row.setAttribute('aria-label', `${showName} downloaded files`);
-    row.replaceChildren();
     contents.append(groupElement);
 
     let renderGeneration = 0;

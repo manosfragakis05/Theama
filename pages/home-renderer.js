@@ -213,54 +213,99 @@ export function renderHomeCarousel(root, items) {
 }
 
 function createWatchProgressCard(item, onPlay, onHide) {
-    const card = cloneTemplate('home-watch-card-template');
-    const image = card.querySelector('.home-watch-image');
+    const card = cloneTemplate('episode-card-template');
+    card.querySelector('[data-action="download"]')?.parentElement.remove();
+    card.querySelector('.picker-episode-menu')?.remove();
+    card.querySelector('.picker-episode-extended')?.parentElement.remove();
+    card.querySelector('.picker-episode-download-progress')?.parentElement.remove();
+
+    const artwork = card.querySelector('.picker-episode-artwork');
+    const image = artwork.querySelector('img');
+    image.classList.remove('md:group-hover:opacity-60', 'md:group-focus-within:opacity-60');
     if (item.image) {
         image.src = item.image;
         image.alt = item.type === 'tv' && item.episodeTitle ? item.episodeTitle : item.title;
         image.addEventListener('error', () => image.remove(), { once: true });
-    } else image.remove();
-    card.querySelector('.home-watch-badge').classList.toggle('hidden', !item.completed);
-    const title = card.querySelector('.home-watch-title');
-    title.textContent = item.title;
-    title.title = item.title;
+    } else {
+        image.remove();
+    }
+
+    const watched = card.querySelector('.picker-episode-watched');
+    watched.classList.replace('right-2', 'left-2');
+    watched.classList.toggle('hidden', !item.completed);
+    watched.classList.toggle('flex', Boolean(item.completed));
+
     const episodeLabel = item.season !== null && item.episode !== null
         ? `S${item.season} \u00b7 E${item.episode}` : 'Series';
-    const subtitle = item.type === 'tv'
-        ? [episodeLabel, item.episodeTitle].filter(Boolean).join(' \u00b7 ')
-        : item.year || 'Movie';
-    const description = card.querySelector('.home-watch-description');
-    description.textContent = subtitle;
-    description.title = subtitle;
-    const progress = card.querySelector('.home-watch-progress');
-    progress.value = item.progress;
-    progress.setAttribute('aria-label', `${item.title}: ${Math.round(item.progress)}% watched`);
-    card.querySelector('.home-watch-status').textContent = item.completed ? 'Watched'
-        : item.durationSeconds > 0 ? `${item.remainingMinutes} min left` : 'In progress';
-        
-    const button = card.querySelector('.home-watch-play');
-    const episode = item.type === 'tv' && item.season !== null && item.episode !== null
-        ? `, season ${item.season}, episode ${item.episode}` : '';
+    card.querySelector('.picker-episode-badge').textContent = item.type === 'tv'
+        ? episodeLabel
+        : (item.year || 'Movie');
 
-    button.setAttribute('aria-label', `Resume ${item.title}${episode}`);
-    button.addEventListener('click', async () => {
-        if (isDragging || button.disabled || !onPlay) return;
-        button.disabled = true;
-        button.setAttribute('aria-busy', 'true');
+    card.querySelector('.picker-episode-size').textContent = item.completed
+        ? 'Watched'
+        : item.durationSeconds > 0 ? `${item.remainingMinutes} min left` : 'In progress';
+
+    const progress = card.querySelector('.picker-episode-progress');
+    progress.classList.remove('hidden');
+    progress.setAttribute('aria-valuenow', String(Math.round(item.progress)));
+    progress.setAttribute('aria-label', `${item.title}: ${Math.round(item.progress)}% watched`);
+    card.querySelector('.picker-episode-progress-fill').style.width = `${item.progress}%`;
+
+    const title = card.querySelector('.picker-episode-title');
+    title.textContent = item.title;
+    title.title = item.title;
+
+    if (item.type === 'tv' && item.episodeTitle) {
+        title.classList.remove('min-h-10', 'line-clamp-2');
+        title.classList.add('truncate');
+        const subtitle = document.createElement('p');
+        subtitle.className = 'truncate text-xs text-slate-400';
+        subtitle.textContent = item.episodeTitle;
+        subtitle.title = item.episodeTitle;
+        title.after(subtitle);
+    }
+
+    const episodeAria = item.type === 'tv' && item.season !== null && item.episode !== null
+        ? `, season ${item.season}, episode ${item.episode}` : '';
+    card.tabIndex = 0;
+    card.setAttribute('role', 'button');
+    card.setAttribute('aria-label', `Resume ${item.title}${episodeAria}`);
+
+    card.addEventListener('click', async () => {
+        if (isDragging || card.dataset.busy === 'true' || !onPlay) return;
+        card.dataset.busy = 'true';
+        card.setAttribute('aria-busy', 'true');
+        card.classList.add('cursor-wait', 'opacity-75');
         try {
             await onPlay(item);
         } finally {
-            button.disabled = false;
-            button.setAttribute('aria-busy', 'false');
+            delete card.dataset.busy;
+            card.setAttribute('aria-busy', 'false');
+            card.classList.remove('cursor-wait', 'opacity-75');
         }
     });
-    const hideButton = card.querySelector('.home-watch-hide');
-    hideButton.setAttribute('aria-label', `Hide ${item.title} from Recently watched`);
-    hideButton.classList.toggle('hidden', !onHide);
-    hideButton.addEventListener('click', event => {
-        event.stopPropagation();
-        if (!isDragging) onHide?.(item);
+
+    card.addEventListener('keydown', event => {
+        if (event.target === card && (event.key === 'Enter' || event.key === ' ')) {
+            event.preventDefault();
+            card.click();
+        }
     });
+
+    if (onHide) {
+        const hideButton = document.createElement('button');
+        hideButton.type = 'button';
+        hideButton.className = 'home-watch-hide absolute right-2 top-2 z-20 flex h-7 w-7 items-center justify-center rounded-full bg-slate-900/80 text-slate-300 transition-colors hover:bg-slate-700 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400';
+        hideButton.title = 'Hide from Recently watched';
+        hideButton.setAttribute('aria-label', `Hide ${item.title} from Recently watched`);
+        hideButton.innerHTML = '<svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" aria-hidden="true"><use href="#icon-close"></use></svg>';
+        hideButton.addEventListener('click', event => {
+            event.stopPropagation();
+            if (!isDragging) onHide(item);
+        });
+        artwork.appendChild(hideButton);
+    }
+
     return card;
 }
 

@@ -236,7 +236,6 @@ export async function addStreamtoTorbox(hash, rawStream, selectedMedia = null) {
         (async () => {
             try {
                 await addToAppLibrary(media, hash || rawStream.url);
-                showToast(`Added ${media.title} to library`, 'success');
             } catch (error) {
                 showToast('Added to TorBox, but could not save to your Theama library.', 'error');
                 console.error('App library save failed:', error);

@@ -10,6 +10,8 @@ import { appState, showToast } from '../services/config.js';
 import { createLibraryCard } from './library-renderer.js';
 import { openPicker } from '../metadata/picker.js';
 import { getTorrentObjectFromHash } from '../utils/streams.js';
+import { emitStremioLibraryEvent } from '../user-addons/stremio-events.js';
+import { getAllAddons } from '../user-addons/user-addons.js';
 
 
 //#region Manage Library
@@ -113,9 +115,15 @@ export async function addToAppLibrary(item, sourceKey) {
     mediaData.activeEpisode = item.activeEpisode ?? null;
     mediaData.activeSeason = item.activeSeason ?? null;
 
+    emitStremioLibraryEvent(mediaData, 'libraryAdd');
+    return;
     try {
         saveEpisodeUrl(mediaData, sourceKey);
         await linkHashToMedia(mediaData, sourceKey);
+
+        //For library addons
+        
+        showToast(`Added ${mediaData.title} to library`, 'success');
     } catch (error) {
         showToast(error.message || 'Could not add this source.', 'error');
         return;
@@ -167,6 +175,7 @@ async function removeFromAppLibrary(mediaIds, { message = 'Remove this media fro
             const episodeUrls = readEpisodeUrls(userId);
             for (const mediaId of mediaIds) delete episodeUrls[mediaId];
             localStorage.setItem(`library_episode_urls_${userId}`, JSON.stringify(episodeUrls));
+            emitStremioLibraryEvent(getAllAddons(), mediaIds[0], 'libraryRemove');
         } catch (error) {
             console.warn('Could not clear local library URLs:', error);
         }
@@ -298,7 +307,6 @@ export function renderAppLibrary(items) {
         const url = media.sources.find(source => source.url)?.url;
 
         const mediaIds = media.mediaIds || [media.id];
-        const isPacked = media.sources.length > 1;
         const mediaText = media.media_type === 'tv' ? 'Series' : 'Movie';
 
         const card = createLibraryCard(

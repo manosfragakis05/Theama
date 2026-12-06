@@ -383,11 +383,10 @@ export function initGlobalClickListener() {
             return;
         }
 
-
         // Poster Clicks
         const card = e.target.closest(".poster-card");
         if (card) {
-            const { id, type, containerId } = card.dataset; // type is preserved per-item
+            const { id, containerId } = card.dataset; // type is preserved per-item
             const catalog = getActiveState(containerId);
             const fullItem = catalog?.items?.find(item => String(item.id) === String(id)) || {};
 

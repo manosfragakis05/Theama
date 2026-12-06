@@ -1,7 +1,9 @@
 import { MKVPlayer, detectContainer } from '../engine/mkv_lib.js';
 import { appState, smartFetch, showToast, showToastWithButton } from '../services/config.js';
 import { getCurrentUserSettings } from '../user-data/user-settings.js';
+
 import { upsertWatchProgress } from '../user-data/watch-history.js';
+import { emitStremioPlayerEvent } from '../user-addons/stremio-events.js';
 
 import { stopQueuePlayback } from './playlist.js';
 import { openExternalPlayer } from './external-players.js';
@@ -41,6 +43,68 @@ async function getLocalContainer(file) {
     } catch { }
     return name.endsWith('.mkv') ? 'mkv' : null;
 }
+
+const langMap = {
+    'und': 'Unknown',
+
+    // Common ISO 639-1 (2-letter) fallbacks
+    'en': 'English', 'es': 'Spanish', 'fr': 'French', 'de': 'German',
+    'it': 'Italian', 'ja': 'Japanese', 'ko': 'Korean', 'zh': 'Chinese',
+    'ru': 'Russian', 'pt': 'Portuguese', 'ar': 'Arabic', 'hi': 'Hindi',
+
+    // Complete ISO 639-2 (3-letter) MKV Standard
+    'aar': 'Afar', 'abk': 'Abkhazian', 'afr': 'Afrikaans', 'aka': 'Akan',
+    'alb': 'Albanian', 'sqi': 'Albanian', 'amh': 'Amharic', 'ara': 'Arabic',
+    'arg': 'Aragonese', 'arm': 'Armenian', 'hye': 'Armenian', 'asm': 'Assamese',
+    'ava': 'Avaric', 'ave': 'Avestan', 'aym': 'Aymara', 'aze': 'Azerbaijani',
+    'bak': 'Bashkir', 'bam': 'Bambara', 'baq': 'Basque', 'eus': 'Basque',
+    'bel': 'Belarusian', 'ben': 'Bengali', 'bih': 'Bihari', 'bis': 'Bislama',
+    'bos': 'Bosnian', 'bre': 'Breton', 'bul': 'Bulgarian', 'bur': 'Burmese',
+    'mya': 'Burmese', 'cat': 'Catalan', 'cha': 'Chamorro', 'che': 'Chechen',
+    'nya': 'Chichewa', 'chi': 'Chinese', 'zho': 'Chinese', 'chv': 'Chuvash',
+    'cor': 'Cornish', 'cos': 'Corsican', 'cre': 'Cree', 'hrv': 'Croatian',
+    'cze': 'Czech', 'ces': 'Czech', 'dan': 'Danish', 'div': 'Divehi',
+    'dut': 'Dutch', 'nld': 'Dutch', 'dzo': 'Dzongkha', 'eng': 'English',
+    'epo': 'Esperanto', 'est': 'Estonian', 'ewe': 'Ewe', 'fao': 'Faroese',
+    'fij': 'Fijian', 'fin': 'Finnish', 'fre': 'French', 'fra': 'French',
+    'ful': 'Fulah', 'gla': 'Gaelic', 'glg': 'Galician', 'lug': 'Ganda',
+    'geo': 'Georgian', 'kat': 'Georgian', 'ger': 'German', 'deu': 'German',
+    'gre': 'Greek', 'ell': 'Greek', 'grn': 'Guarani', 'guj': 'Gujarati',
+    'hat': 'Haitian', 'hau': 'Hausa', 'heb': 'Hebrew', 'her': 'Herero',
+    'hin': 'Hindi', 'hmo': 'Hiri Motu', 'hun': 'Hungarian', 'ice': 'Icelandic',
+    'isl': 'Icelandic', 'ido': 'Ido', 'ibo': 'Igbo', 'ind': 'Indonesian',
+    'ina': 'Interlingua', 'ile': 'Interlingue', 'iku': 'Inuktitut',
+    'ipk': 'Inupiaq', 'gle': 'Irish', 'ita': 'Italian', 'jpn': 'Japanese',
+    'jav': 'Javanese', 'kal': 'Kalaallisut', 'kan': 'Kannada', 'kau': 'Kanuri',
+    'kas': 'Kashmiri', 'kaz': 'Kazakh', 'khm': 'Khmer', 'kik': 'Kikuyu',
+    'kin': 'Kinyarwanda', 'kir': 'Kyrgyz', 'kom': 'Komi', 'kon': 'Kongo',
+    'kor': 'Korean', 'kua': 'Kuanyama', 'kur': 'Kurdish', 'lao': 'Lao',
+    'lat': 'Latin', 'lav': 'Latvian', 'lim': 'Limburgan', 'lin': 'Lingala',
+    'lit': 'Lithuanian', 'lub': 'Luba-Katanga', 'ltz': 'Luxembourgish',
+    'mac': 'Macedonian', 'mkd': 'Macedonian', 'mlg': 'Malagasy', 'may': 'Malay',
+    'msa': 'Malay', 'mal': 'Malayalam', 'mlt': 'Maltese', 'glv': 'Manx',
+    'mao': 'Maori', 'mri': 'Maori', 'mar': 'Marathi', 'mah': 'Marshallese',
+    'mon': 'Mongolian', 'nau': 'Nauru', 'nav': 'Navajo', 'nde': 'North Ndebele',
+    'nbl': 'South Ndebele', 'ndo': 'Ndonga', 'nep': 'Nepali', 'sme': 'Northern Sami',
+    'nor': 'Norwegian', 'nob': 'Norwegian Bokmål', 'nno': 'Norwegian Nynorsk',
+    'oci': 'Occitan', 'oji': 'Ojibwa', 'ori': 'Odia', 'orm': 'Oromo',
+    'oss': 'Ossetian', 'pli': 'Pali', 'per': 'Persian', 'fas': 'Persian',
+    'pol': 'Polish', 'por': 'Portuguese', 'pan': 'Punjabi', 'que': 'Quechua',
+    'rum': 'Romanian', 'ron': 'Romanian', 'roh': 'Romansh', 'run': 'Rundi',
+    'rus': 'Russian', 'sag': 'Sango', 'san': 'Sanskrit', 'srd': 'Sardinian',
+    'srp': 'Serbian', 'sna': 'Shona', 'iii': 'Sichuan Yi', 'snd': 'Sindhi',
+    'sin': 'Sinhala', 'slo': 'Slovak', 'slk': 'Slovak', 'slv': 'Slovenian',
+    'som': 'Somali', 'sot': 'Southern Sotho', 'spa': 'Spanish', 'sun': 'Sundanese',
+    'swa': 'Swahili', 'ssw': 'Swati', 'swe': 'Swedish', 'tgl': 'Tagalog',
+    'tah': 'Tahitian', 'tgk': 'Tajik', 'tam': 'Tamil', 'tat': 'Tatar',
+    'tel': 'Telugu', 'tha': 'Thai', 'tib': 'Tibetan', 'bod': 'Tibetan',
+    'tir': 'Tigrinya', 'ton': 'Tonga', 'tsn': 'Tswana', 'tso': 'Tsonga',
+    'tuk': 'Turkmen', 'tur': 'Turkish', 'twi': 'Twi', 'uig': 'Uighur',
+    'ukr': 'Ukrainian', 'urd': 'Urdu', 'uzb': 'Uzbek', 'ven': 'Venda',
+    'vie': 'Vietnamese', 'vol': 'Volapük', 'wln': 'Walloon', 'wel': 'Welsh',
+    'cym': 'Welsh', 'fry': 'Western Frisian', 'wol': 'Wolof', 'xho': 'Xhosa',
+    'yid': 'Yiddish', 'yor': 'Yoruba', 'zha': 'Zhuang', 'zul': 'Zulu'
+};
 
 //#region Player
 export async function startPlayer(url, name, localFileObject = null, media = null, playback = null) {
@@ -285,21 +349,31 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
         if (document.visibilityState === 'hidden') saveCurrentProgress();
     };
     if (media) document.addEventListener('visibilitychange', onVisibilityChange);
-    playerArt.on('video:pause', saveCurrentProgress);
 
     const closePlayerButton = document.getElementById('close-player-btn');
 
     const externalPlayerButton = document.getElementById('external-player-btn');
     externalPlayerButton?.addEventListener('click', openCurrentInExternalPlayer);
 
-    playerArt.on('destroy', () => {
-        removeResumeListeners();
-        clearInterval(progressInterval);
-        document.removeEventListener('visibilitychange', onVisibilityChange);
-        externalPlayerButton?.removeEventListener('click', openCurrentInExternalPlayer);
-        externalPlayerButton?.classList.add('hidden');
-        if (saveActiveProgress === saveProgress) saveActiveProgress = null;
-    });
+    // ======================
+    // PLAYER AND ADDON EVENTS
+    // ======================
+    let stopEventSent = false;
+
+    const isActiveInstance = () =>
+        art === playerArt && generation === playbackGeneration;
+    
+    const sendPlayerEvent = (action) => {
+        if (!media || resumePending) return;
+        if (!Number.isFinite(video.currentTime) || !Number.isFinite(video.duration) || video.duration < 1) return;
+        emitStremioPlayerEvent(media, action, video.currentTime, video.duration);
+    };
+
+    const sendStopEventOnce = () => {
+        if (stopEventSent) return;
+        stopEventSent = true;
+        sendPlayerEvent('stop');
+    };
 
     const syncPlayerButtons = () => {
         if (art !== playerArt || generation !== playbackGeneration) return;
@@ -311,13 +385,43 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
 
     playerArt.on('video:playing', () => {
         if (art === playerArt && isCurrentPlayback()) playback?.onStatus('playing');
+        sendPlayerEvent('start');
     });
 
-    // The playlist decides what follows this entry.
-    playerArt.on('video:ended', () => {
-        if (art !== playerArt || generation !== playbackGeneration) return;
+    playerArt.on('video:pause', () => {
+        if (!isActiveInstance()) return;
+
         saveProgress();
+        if (!video.ended && !stopEventSent) {
+            sendPlayerEvent('pause');
+        }
+    });
+
+    const onVideoSeeked = () => {
+        if (!isActiveInstance()) return;
+        if (video.paused && !video.ended && !stopEventSent) {
+            sendPlayerEvent('pause');
+        }
+    };
+    video.addEventListener('seeked', onVideoSeeked);
+
+    playerArt.on('video:ended', () => {
+        if (!isActiveInstance()) return;
+
+        saveProgress();
+        sendStopEventOnce();
         if (isCurrentPlayback()) playback?.onEnded();
+    });
+
+    playerArt.on('destroy', () => {
+        sendStopEventOnce();
+        removeResumeListeners();
+        clearInterval(progressInterval);
+        video.removeEventListener('seeked', onVideoSeeked);
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+        externalPlayerButton?.removeEventListener('click', openCurrentInExternalPlayer);
+        externalPlayerButton?.classList.add('hidden');
+        if (saveActiveProgress === saveProgress) saveActiveProgress = null;
     });
 
     playerArt.on('video:error', () => {
@@ -369,68 +473,6 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
 
                 if (hasAudioMenu || hasSubMenu) {
                     if (gearBtn) gearBtn.style.display = ''; // Unhide gear
-
-                    const langMap = {
-                        'und': 'Unknown',
-
-                        // Common ISO 639-1 (2-letter) fallbacks
-                        'en': 'English', 'es': 'Spanish', 'fr': 'French', 'de': 'German',
-                        'it': 'Italian', 'ja': 'Japanese', 'ko': 'Korean', 'zh': 'Chinese',
-                        'ru': 'Russian', 'pt': 'Portuguese', 'ar': 'Arabic', 'hi': 'Hindi',
-
-                        // Complete ISO 639-2 (3-letter) MKV Standard
-                        'aar': 'Afar', 'abk': 'Abkhazian', 'afr': 'Afrikaans', 'aka': 'Akan',
-                        'alb': 'Albanian', 'sqi': 'Albanian', 'amh': 'Amharic', 'ara': 'Arabic',
-                        'arg': 'Aragonese', 'arm': 'Armenian', 'hye': 'Armenian', 'asm': 'Assamese',
-                        'ava': 'Avaric', 'ave': 'Avestan', 'aym': 'Aymara', 'aze': 'Azerbaijani',
-                        'bak': 'Bashkir', 'bam': 'Bambara', 'baq': 'Basque', 'eus': 'Basque',
-                        'bel': 'Belarusian', 'ben': 'Bengali', 'bih': 'Bihari', 'bis': 'Bislama',
-                        'bos': 'Bosnian', 'bre': 'Breton', 'bul': 'Bulgarian', 'bur': 'Burmese',
-                        'mya': 'Burmese', 'cat': 'Catalan', 'cha': 'Chamorro', 'che': 'Chechen',
-                        'nya': 'Chichewa', 'chi': 'Chinese', 'zho': 'Chinese', 'chv': 'Chuvash',
-                        'cor': 'Cornish', 'cos': 'Corsican', 'cre': 'Cree', 'hrv': 'Croatian',
-                        'cze': 'Czech', 'ces': 'Czech', 'dan': 'Danish', 'div': 'Divehi',
-                        'dut': 'Dutch', 'nld': 'Dutch', 'dzo': 'Dzongkha', 'eng': 'English',
-                        'epo': 'Esperanto', 'est': 'Estonian', 'ewe': 'Ewe', 'fao': 'Faroese',
-                        'fij': 'Fijian', 'fin': 'Finnish', 'fre': 'French', 'fra': 'French',
-                        'ful': 'Fulah', 'gla': 'Gaelic', 'glg': 'Galician', 'lug': 'Ganda',
-                        'geo': 'Georgian', 'kat': 'Georgian', 'ger': 'German', 'deu': 'German',
-                        'gre': 'Greek', 'ell': 'Greek', 'grn': 'Guarani', 'guj': 'Gujarati',
-                        'hat': 'Haitian', 'hau': 'Hausa', 'heb': 'Hebrew', 'her': 'Herero',
-                        'hin': 'Hindi', 'hmo': 'Hiri Motu', 'hun': 'Hungarian', 'ice': 'Icelandic',
-                        'isl': 'Icelandic', 'ido': 'Ido', 'ibo': 'Igbo', 'ind': 'Indonesian',
-                        'ina': 'Interlingua', 'ile': 'Interlingue', 'iku': 'Inuktitut',
-                        'ipk': 'Inupiaq', 'gle': 'Irish', 'ita': 'Italian', 'jpn': 'Japanese',
-                        'jav': 'Javanese', 'kal': 'Kalaallisut', 'kan': 'Kannada', 'kau': 'Kanuri',
-                        'kas': 'Kashmiri', 'kaz': 'Kazakh', 'khm': 'Khmer', 'kik': 'Kikuyu',
-                        'kin': 'Kinyarwanda', 'kir': 'Kyrgyz', 'kom': 'Komi', 'kon': 'Kongo',
-                        'kor': 'Korean', 'kua': 'Kuanyama', 'kur': 'Kurdish', 'lao': 'Lao',
-                        'lat': 'Latin', 'lav': 'Latvian', 'lim': 'Limburgan', 'lin': 'Lingala',
-                        'lit': 'Lithuanian', 'lub': 'Luba-Katanga', 'ltz': 'Luxembourgish',
-                        'mac': 'Macedonian', 'mkd': 'Macedonian', 'mlg': 'Malagasy', 'may': 'Malay',
-                        'msa': 'Malay', 'mal': 'Malayalam', 'mlt': 'Maltese', 'glv': 'Manx',
-                        'mao': 'Maori', 'mri': 'Maori', 'mar': 'Marathi', 'mah': 'Marshallese',
-                        'mon': 'Mongolian', 'nau': 'Nauru', 'nav': 'Navajo', 'nde': 'North Ndebele',
-                        'nbl': 'South Ndebele', 'ndo': 'Ndonga', 'nep': 'Nepali', 'sme': 'Northern Sami',
-                        'nor': 'Norwegian', 'nob': 'Norwegian Bokmål', 'nno': 'Norwegian Nynorsk',
-                        'oci': 'Occitan', 'oji': 'Ojibwa', 'ori': 'Odia', 'orm': 'Oromo',
-                        'oss': 'Ossetian', 'pli': 'Pali', 'per': 'Persian', 'fas': 'Persian',
-                        'pol': 'Polish', 'por': 'Portuguese', 'pan': 'Punjabi', 'que': 'Quechua',
-                        'rum': 'Romanian', 'ron': 'Romanian', 'roh': 'Romansh', 'run': 'Rundi',
-                        'rus': 'Russian', 'sag': 'Sango', 'san': 'Sanskrit', 'srd': 'Sardinian',
-                        'srp': 'Serbian', 'sna': 'Shona', 'iii': 'Sichuan Yi', 'snd': 'Sindhi',
-                        'sin': 'Sinhala', 'slo': 'Slovak', 'slk': 'Slovak', 'slv': 'Slovenian',
-                        'som': 'Somali', 'sot': 'Southern Sotho', 'spa': 'Spanish', 'sun': 'Sundanese',
-                        'swa': 'Swahili', 'ssw': 'Swati', 'swe': 'Swedish', 'tgl': 'Tagalog',
-                        'tah': 'Tahitian', 'tgk': 'Tajik', 'tam': 'Tamil', 'tat': 'Tatar',
-                        'tel': 'Telugu', 'tha': 'Thai', 'tib': 'Tibetan', 'bod': 'Tibetan',
-                        'tir': 'Tigrinya', 'ton': 'Tonga', 'tsn': 'Tswana', 'tso': 'Tsonga',
-                        'tuk': 'Turkmen', 'tur': 'Turkish', 'twi': 'Twi', 'uig': 'Uighur',
-                        'ukr': 'Ukrainian', 'urd': 'Urdu', 'uzb': 'Uzbek', 'ven': 'Venda',
-                        'vie': 'Vietnamese', 'vol': 'Volapük', 'wln': 'Walloon', 'wel': 'Welsh',
-                        'cym': 'Welsh', 'fry': 'Western Frisian', 'wol': 'Wolof', 'xho': 'Xhosa',
-                        'yid': 'Yiddish', 'yor': 'Yoruba', 'zha': 'Zhuang', 'zul': 'Zulu'
-                    };
 
                     // --- AUDIO TRACKS ---
                     if (hasAudioMenu) {

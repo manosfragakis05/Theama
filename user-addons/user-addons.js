@@ -4,6 +4,27 @@ import { getCurrentUserSettings, getStorage, saveAddons } from '../user-data/use
 // 1. In-Memory State: The single source of truth for the UI while the app is running
 let cachedAddons = [];
 
+function hasResource(resources, name) {
+    return Array.isArray(resources) && resources.some(r => r === name || r?.name === name);
+}
+
+function formatAddonRecord(manifest, url, capabilities) {
+    return {
+        id: manifest.id,
+        name: manifest.name,
+        url,
+        catalogs: manifest.catalogs || [],
+        resources: manifest.resources || [],
+        version: manifest.version,
+        logo: manifest.logo || null,
+        description: manifest.description || null,
+        configurable: manifest.behaviorHints?.configurable || false,
+        types: manifest.types || [],
+        idPrefixes: getStreamIdPrefixes(manifest),
+        capabilities
+    };
+}
+
 export async function initAddonManager() {
     const settings = getCurrentUserSettings();
 
@@ -13,14 +34,15 @@ export async function initAddonManager() {
     const storage = getStorage();
     let storedData = JSON.parse(storage.getItem('full_addon_data')) || [];
 
-    // STEP 1: Clean up Ghost Add-ons
-    // Keep the local default TMDB, and only keep addons that exist in the officialUrls list
+    // STEP 1: Clean up Ghost Add-ons & re-hydrate entries missing the updated capabilities schema
     storedData = storedData.filter(addon =>
-        addon.id === "local.default.addon" || officialUrls.includes(addon.url)
+        addon.id === "local.default.addon" ||
+        (officialUrls.includes(addon.url) &&
+            addon.capabilities?.player !== undefined &&
+            Array.isArray(addon.resources))
     );
 
     // STEP 2: Identify Missing Add-ons
-    // Create a Set of URLs we already have full data for, to easily find what's missing
     const storedUrls = new Set(storedData.map(addon => addon.url));
     const missingUrls = officialUrls.filter(url => !storedUrls.has(url));
 
@@ -33,49 +55,30 @@ export async function initAddonManager() {
 
         results.forEach(result => {
             if (result && result.success) {
-                const manifest = result.manifest;
-                storedData.push({
-                    id: manifest.id,
-                    name: manifest.name,
-                    url: result.url,
-                    catalogs: manifest.catalogs || [],
-                    version: manifest.version,
-                    logo: manifest.logo || null,
-                    description: manifest.description || null,
-                    configurable: manifest.behaviorHints?.configurable || false,
-                    types: manifest.types || [],
-                    idPrefixes: getStreamIdPrefixes(manifest),
-                    capabilities: result.capabilities
-                });
+                storedData.push(formatAddonRecord(result.manifest, result.url, result.capabilities));
             } else {
                 console.warn(`Failed to hydrate addon: ${result?.error}`);
             }
         });
     }
 
-    // STEP 4: Ensure the Local Default Add-on exists
-    let defaultAddon = storedData.find(addon => addon.id === "local.default.addon");
-    if (!defaultAddon) {
-        defaultAddon = await formatTMDBAddon();
-        storedData.push(defaultAddon);
+    // STEP 4: Ensure the Local Default Add-on exists and has up-to-date capabilities
+    const defaultIndex = storedData.findIndex(addon => addon.id === "local.default.addon");
+    if (defaultIndex === -1) {
+        storedData.push(await formatTMDBAddon());
+    } else if (storedData[defaultIndex].capabilities?.player === undefined) {
+        storedData[defaultIndex] = await formatTMDBAddon();
     }
 
     // STEP 5: Update Memory and Storage
     cachedAddons = storedData;
-
-    // Only persist the cache to storage if the user trusts the device
-
     storage.setItem("full_addon_data", JSON.stringify(cachedAddons));
-
 
     return cachedAddons;
 }
 
 export async function initCustomAddons() {
-    // 1. Let the Manager reconcile URLs, clean storage, and hydrate the cache
     const fullAddonData = await initAddonManager();
-
-    // 2. Render the UI
     renderInstalledAddons(fullAddonData);
 }
 
@@ -83,19 +86,28 @@ export async function initCustomAddons() {
 export function getAllAddons() {
     return cachedAddons;
 }
+
 async function formatTMDBAddon() {
     return {
         id: "local.default.addon",
         name: "TMDB",
         url: null,
         catalogs: [],
+        resources: [],
         version: "1.0",
-        logo: "https://www.themoviedb.org/assets/v4/logos/v2/blue_square_2-d537fb228cf3ded904ef09b136fe3fec72548ebc1fea3fbbd1ad9e36364db38b.svg" || null,
+        logo: "https://www.themoviedb.org/assets/v4/logos/v2/blue_square_2-d537fb228cf3ded904ef09b136fe3fec72548ebc1fea3fbbd1ad9e36364db38b.svg",
         description: "Default TMDB metadata, with a custom Kitsu integration for better anime url results",
         configurable: false,
         types: ["movie", "series"],
         idPrefixes: ["tmdb:", "tt", "kitsu"],
-        capabilities: { streams: false, catalogs: true, meta: true }
+        capabilities: {
+            streams: false,
+            catalogs: true,
+            meta: true,
+            subtitles: false,
+            player: false,
+            library: false
+        }
     };
 }
 
@@ -103,7 +115,6 @@ async function formatTMDBAddon() {
 
 
 //#region Install Addon
-// Add new Addon
 async function installAddon(rawUrl) {
     if (!rawUrl) return { success: false, error: "URL is required" };
 
@@ -118,19 +129,7 @@ async function installAddon(rawUrl) {
     const addonId = manifest.id;
 
     // 2. Format the full add-on object
-    const addonData = {
-        id: manifest.id,
-        name: manifest.name,
-        url: cleanUrl,
-        catalogs: manifest.catalogs || [],
-        version: manifest.version,
-        logo: manifest.logo || null,
-        description: manifest.description || null,
-        configurable: manifest.behaviorHints?.configurable || false,
-        types: manifest.types || [],
-        idPrefixes: getStreamIdPrefixes(manifest),
-        capabilities: result.capabilities
-    };
+    const addonData = formatAddonRecord(manifest, cleanUrl, result.capabilities);
 
     // 3. Update the Official URL List (Source of Truth)
     const settings = getCurrentUserSettings();
@@ -139,20 +138,11 @@ async function installAddon(rawUrl) {
     const existingCacheIndex = cachedAddons.findIndex(a => a.id === addonId);
 
     if (existingCacheIndex !== -1) {
-        // Update old addon
         const oldUrl = cachedAddons[existingCacheIndex].url;
-
-        // Remove old url
         currentUrls = currentUrls.filter(url => url !== oldUrl);
-
-        // Add the new url
         if (!currentUrls.includes(cleanUrl)) currentUrls.push(cleanUrl);
-
-        // Overwrite the cache with the fresh manifest data
         cachedAddons[existingCacheIndex] = addonData;
-
     } else {
-        // --- BRAND NEW ADD-ON ---
         if (!currentUrls.includes(cleanUrl)) currentUrls.push(cleanUrl);
         cachedAddons.push(addonData);
     }
@@ -162,7 +152,6 @@ async function installAddon(rawUrl) {
     // Update local cache
     getStorage().setItem("full_addon_data", JSON.stringify(cachedAddons));
 
-    // 6. Return success
     return {
         success: true,
         addon: addonData,
@@ -177,15 +166,12 @@ export async function submitNewAddon() {
 
     if (!rawUrl) return;
 
-    // UI Feedback: Show loading state
     const originalText = submitBtn.innerText;
     submitBtn.innerText = "Verifying...";
     submitBtn.disabled = true;
 
-    // Let the Addon Manager do all the work
     const result = await installAddon(rawUrl);
 
-    // Restore UI state
     submitBtn.innerText = originalText;
     submitBtn.disabled = false;
 
@@ -197,8 +183,6 @@ export async function submitNewAddon() {
         }
 
         inputField.value = '';
-
-        // Re-render the UI using the Manager's universally updated cache
         renderInstalledAddons(getAllAddons());
     } else {
         showToast(`Error: ${result.error}`, "error");
@@ -242,26 +226,25 @@ async function detectAndValidateAddon(rawUrl) {
             throw new Error("Invalid format. This is not a recognized Stremio add-on.");
         }
 
-        // Detect capabilities
-        const providesStreams = manifest.resources.some(r => r === 'stream' || r.name === 'stream');
-        const providesCatalogs = manifest.resources.some(r => r === 'catalog' || r.name === 'catalog');
-        const providesMeta = manifest.resources.some(r => r === 'meta' || r.name === 'meta');
+        // Detect all Stremio capabilities
+        const capabilities = {
+            streams: hasResource(manifest.resources, 'stream'),
+            catalogs: hasResource(manifest.resources, 'catalog'),
+            meta: hasResource(manifest.resources, 'meta'),
+            subtitles: hasResource(manifest.resources, 'subtitles'),
+            player: hasResource(manifest.resources, 'player'),
+            library: hasResource(manifest.resources, 'library')
+        };
 
-        // Optional: Reject if it doesn't provide anything useful to your specific app
-        if (!providesStreams && !providesCatalogs && !providesMeta) {
-            throw new Error(`Rejected: '${manifest.name}' does not provide streams, catalogs, or metadata.`);
+        if (!Object.values(capabilities).some(Boolean)) {
+            throw new Error(`Rejected: '${manifest.name}' does not provide any supported Stremio resources.`);
         }
 
-        // Success! Return the clean data and its capabilities.
         return {
             success: true,
-            manifest: manifest,
-            url: url,
-            capabilities: {
-                streams: providesStreams,
-                catalogs: providesCatalogs,
-                meta: providesMeta
-            }
+            manifest,
+            url,
+            capabilities
         };
 
     } catch (error) {
@@ -272,17 +255,16 @@ async function detectAndValidateAddon(rawUrl) {
         };
     }
 }
+//#endregion
+
 
 //#region Render Addons
-
-// Show Addons
 function renderInstalledAddons(userAddons) {
     const container = document.getElementById('installed-addons-list');
     const template = document.getElementById('installed-addon-template');
 
     if (!container || !template) return;
 
-    // Clear out the container first
     container.innerHTML = '';
 
     if (userAddons.length === 0) {
@@ -338,7 +320,7 @@ function renderInstalledAddons(userAddons) {
             logoFallback.textContent = firstLetter;
         }
 
-        // 3. Render Capabilities (Streams, Catalogs, Meta)
+        // 3. Render Capabilities
         if (capabilitiesContainer && addon.capabilities) {
             capabilitiesContainer.innerHTML = '';
             if (addon.capabilities.streams) {
@@ -350,25 +332,28 @@ function renderInstalledAddons(userAddons) {
             if (addon.capabilities.meta) {
                 capabilitiesContainer.innerHTML += `<span class="bg-emerald-500/10 text-emerald-400 text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider border border-emerald-500/20">Meta</span>`;
             }
+            if (addon.capabilities.subtitles) {
+                capabilitiesContainer.innerHTML += `<span class="bg-amber-500/10 text-amber-400 text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider border border-amber-500/20">Subtitles</span>`;
+            }
+            if (addon.capabilities.player || addon.capabilities.library) {
+                capabilitiesContainer.innerHTML += `<span class="bg-rose-500/10 text-rose-400 text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider border border-rose-500/20">Tracking</span>`;
+            }
         }
 
         if (typesContainer && addon.types && addon.types.length > 0) {
             typesContainer.innerHTML = '';
-            // Only show the first 4 types
             addon.types.slice(0, 4).forEach(type => {
                 typesContainer.innerHTML += `<span class="bg-slate-800 text-slate-300 text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider border border-slate-700/50">${type}</span>`;
             });
         }
 
-        // Wire addon share to the url
+        // 4. Wire addon share to the url
         if (addon.url) {
             addonShareBtn.classList.remove('hidden');
             addonShareBtn.addEventListener('click', async () => {
                 try {
                     await navigator.clipboard.writeText(addon.url);
-
-                    showToast("Copied your addons configuration", "success")
-
+                    showToast("Copied your addons configuration", "success");
                 } catch (err) {
                     console.error("Failed to copy URL: ", err);
                 }
@@ -384,7 +369,7 @@ function renderInstalledAddons(userAddons) {
             });
         }
 
-        // Skip for TMDB
+        // 6. Uninstall Button (Skip for TMDB)
         if (uninstallBtn) {
             if (addon.id === "local.default.addon") {
                 uninstallBtn.classList.add('hidden');
@@ -401,17 +386,16 @@ function renderInstalledAddons(userAddons) {
 
 // Uninstall Addon
 async function removeAddon(addonUrl) {
-    // Let the Addon Manager handle database, memory, and local storage cleanup
     const result = await uninstallAddon(addonUrl);
 
     if (result.success) {
-        // Fetch the fresh list of full objects and re-render
         renderInstalledAddons(getAllAddons());
         showToast("Add-on uninstalled.", "success");
     } else {
         showToast(result.error || "Failed to uninstall add-on.", "error");
     }
 }
+
 export async function uninstallAddon(urlToRemove) {
     if (!urlToRemove) return { success: false, error: "No URL provided" };
 
@@ -429,3 +413,4 @@ export async function uninstallAddon(urlToRemove) {
 
     return { success: true };
 }
+//#endregion

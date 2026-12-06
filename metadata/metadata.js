@@ -117,8 +117,10 @@ export function formatMediaMetadata(result) {
 
     const toArray = value => value == null || value === '' ? [] : Array.isArray(value) ? value : [value];
     const names = value => toArray(value).map(item => typeof item === 'string' ? item : item?.name).filter(Boolean);
+
     const imageUrl = (path, size) => typeof path !== 'string' || !path
         ? '' : path.startsWith('/') ? `https://image.tmdb.org/t/p/${size}${path}` : path;
+        
     const releaseDate = data.release_date || data.first_air_date || data.released || null;
     const year = parseInt(data.year || data.releaseInfo || releaseDate, 10);
     const runtime = data.runtime ?? data.episode_run_time?.[0] ?? null;

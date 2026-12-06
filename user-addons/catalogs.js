@@ -342,7 +342,7 @@ export async function fetchNextBatch(containerId) {
                 }
             }
         } else if (!catalogObject.items || catalogObject.items.length === 0) {
-            showRowMessage(containerId, "Failed to fetch items");
+            showRowMessage(containerId, "No items found");
         }
 
         catalogObject.loading = false;

@@ -826,7 +826,8 @@ option::checkmark {
     text-shadow: var(--theama-subtitle-shadow, 0 1px 2px rgb(0 0 0 / 0.8));
 }
 
-#picker-backdrop {
+#picker-backdrop,
+#detail-backdrop {
     mask-image: linear-gradient(to bottom,
             #000 var(--picker-gradient-start),
             transparent var(--picker-gradient-end));
