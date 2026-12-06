@@ -365,7 +365,16 @@ export async function createNewList() {
 
 // Helper for the popup
 export async function addToWatchlist(list, mediaData) {
-    if(mediaData == null) mediaData = mediaStore.get();
+    const keysToCheck = ['id', 'tmdbId', 'savedId'];
+
+    const hasNullExistingKey = !mediaData || keysToCheck.some(
+        key => key in mediaData && mediaData[key] == null
+    );
+
+    if (hasNullExistingKey) {
+        mediaData = mediaStore.get();
+    }
+    console.log(mediaData);
 
     if (!mediaData) {
         showToast("No media loaded to save.", "error");

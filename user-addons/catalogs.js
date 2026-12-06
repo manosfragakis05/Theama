@@ -426,3 +426,54 @@ export async function fetchAddonCatalog(catalogObject, signal) {
     }
 }
 //#endregion
+
+//#region Meta backups
+function canProvideMeta(addon, type, id) {
+    const manifest = addon.manifest || addon;
+    const resources = manifest.resources || [];
+
+    const hasMeta = Boolean(addon.capabilities?.meta) || resources.some(r =>
+        r === 'meta' || (typeof r === 'object' && r.name === 'meta')
+    );
+    if (!hasMeta) return false;
+
+    const metaRes = resources.find(r => typeof r === 'object' && r.name === 'meta');
+    const types = metaRes?.types || manifest.types || addon.types || [];
+    if (types.length > 0 && !types.includes(type)) return false;
+
+    // Respect idPrefixes (e.g. ["tt"] vs ["kitsu:"]) if the addon declares them
+    const prefixes = metaRes?.idPrefixes || manifest.idPrefixes || addon.idPrefixes;
+    if (Array.isArray(prefixes) && prefixes.length > 0) {
+        return prefixes.some(prefix => String(id).startsWith(prefix));
+    }
+
+    return true;
+}
+
+export async function fetchFirstValidMeta(mediaObject) {
+    const allAddons = getAllAddons();
+    const candidates = allAddons.filter(addon => canProvideMeta(addon, mediaObject.type, mediaObject.id));
+    if (candidates.length === 0) return null;
+
+    const requests = candidates.map(async (addon) => {
+        const providerBaseUrl = addon.url.replace(/\/manifest\.json$/, '');
+        const url = `${providerBaseUrl}/meta/${mediaObject.type}/${encodeURIComponent(mediaObject.id)}.json`;
+
+        const res = await smartFetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const data = await res.json();
+        if (!data?.meta) throw new Error('Null meta');
+
+        return data.meta;
+    });
+
+    try {
+        // Resolves immediately with the first valid meta; ignores Rwind's 404
+        return await Promise.any(requests);
+    } catch {
+        return null;
+    }
+}
+
+//#endregion

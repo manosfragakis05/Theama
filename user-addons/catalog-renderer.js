@@ -476,7 +476,6 @@ export function populateTypeDropdown(typesList) {
         const option = document.createElement('option');
         option.value = type;
         option.textContent = type.charAt(0).toUpperCase() + type.slice(1);
-        option.className = 'bg-slate-900 text-white';
         select.appendChild(option);
     });
 }
@@ -491,7 +490,7 @@ export function populateCatalogDropdown(catalogsList) {
     const allOption = document.createElement('option');
     allOption.value = 'all';
     allOption.textContent = 'All Catalogs';
-    allOption.className = 'bg-slate-900 text-white font-bold';
+    allOption.className = 'font-bold';
     select.appendChild(allOption);
 
     // 2. Iterate the flattened list directly
@@ -499,7 +498,6 @@ export function populateCatalogDropdown(catalogsList) {
         const option = document.createElement('option');
         option.value = catalog.containerId;
         option.textContent = `${catalog.addonName} - ${catalog.title}`;
-        option.className = 'bg-slate-900 text-white';
         select.appendChild(option);
     });
 }

@@ -7,6 +7,7 @@ import { getLibraryActionLabel, getCurrentUserSettings } from './user-data/user-
 import { getMediaDurationMinutes, selectFirstSource } from './utils/auto-stream.js';
 import { loadAniListDetailRows } from './user-data/anilist-recommendations.js';
 import { addToWatchlist, getAllWatchlists } from './user-data/profile.js';
+import { fetchFirstValidMeta } from './user-addons/catalogs.js';
 
 //#region State and Data
 
@@ -31,6 +32,20 @@ let detailGeneration = 0;
 export async function openMasterDetail(mediaObject) {
     const current = ++detailGeneration;
     mediaStore.clear();
+
+    if (!mediaObject?.id || !mediaObject?.type) return;
+
+    mediaStore.set({
+        id: mediaObject.id,
+        tmdbId: mediaObject.tmdbId ?? (mediaObject.baseUrl ? null : Number(mediaObject.id) || null),
+        title: mediaObject.title ?? null,
+        type: mediaObject.type,
+        year: mediaObject.year ?? null,
+        poster: mediaObject.poster ?? null,
+        baseUrl: mediaObject.baseUrl ?? null,
+        activeSeason: mediaObject.activeSeason ?? null,
+        activeEpisode: mediaObject.activeEpisode ?? null
+    });
 
     // Render UI
     console.log("Initial data", mediaObject);
@@ -196,13 +211,8 @@ async function checkFullData(mediaObject, current = detailGeneration) {
         //============================
     } else if (mediaObject.baseUrl) {
         try {
-            const url = `${mediaObject.baseUrl}/meta/${mediaObject.type}/${mediaObject.id}.json`;
-            const res = await smartFetch(url);
-
-            if (!res.ok) throw new Error("Stremio Addon meta fetch failed");
-            const data = await res.json();
+            const meta = await fetchFirstValidMeta(mediaObject);
             if (current !== detailGeneration) return;
-            const meta = data.meta;
             if (!meta) return;
 
             const rawCast = meta.app_extras?.cast || meta.cast;
@@ -605,8 +615,6 @@ function renderMasterDetailView(mediaObject) {
             element.classList.add('hidden');
         }
     };
-
-    console.log(mediaObject);
 
     // Fill Data Using the Helper
     updateField(ui.title, mediaObject.title);

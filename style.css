@@ -281,6 +281,21 @@ option:checked {
     font-weight: 600;
 }
 
+#discover-filters option {
+    background-color: transparent;
+    font-size: 1rem;
+}
+
+#discover-filters option:checked {
+    background-color: transparent;
+}
+
+#discover-filters option:hover,
+#discover-filters option:focus-visible {
+    background-color: rgb(255 255 255 / 0.06);
+    color: var(--ui-text-primary);
+}
+
 option::checkmark {
     color: var(--ui-accent);
 }
