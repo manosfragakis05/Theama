@@ -104,7 +104,7 @@ async function getListMedia(list) {
 async function saveMediaToList(mediaData, list) {
     const candidate = Number(mediaData.tmdbId);
     const payload = {
-        media_id: mediaData.id,
+        media_id: mediaData?.id || mediaData.savedId,
         tmdb_id: Number.isSafeInteger(candidate) && candidate > 0 ? candidate : null,
         media_type: mediaData.type,
         title: mediaData.title,
@@ -123,7 +123,7 @@ async function saveMediaToList(mediaData, list) {
         // Insert the connection into the bridge table
         const { error } = await supabase.from('list_items').insert({
             list_id: list.id,
-            media_id: mediaData.id
+            media_id: payload.media_id
         });
 
         if (error && error.code === '23505') return { status: 'duplicate' };
@@ -299,6 +299,16 @@ export async function renderPersonalProfile(isCurrent = () => !new URLSearchPara
     }
 }
 
+export async function getAllWatchlists() {
+    const [customLists, favouritesList] = await Promise.all([
+        getAvailableCustomLists(),
+        getFavouritesList()
+    ]);
+
+    return favouritesList ? [...customLists, favouritesList] : [...customLists];
+}
+
+
 export async function openWatchlists() {
     const [customLists, favList] = await Promise.all([
         getAvailableCustomLists(),
@@ -314,11 +324,11 @@ export async function createNewList() {
     const { name: listName, isPrivate } = input;
 
     if (!appState.currentUser) {
-        showToast("Please log in to create custom lists.", "error");
+        showToast("Log in to create a new list.", "error");
         return;
     }
     if (!listName) {
-        showToast("Please enter a name for your list.", "error");
+        showToast("Enter a name for your list.", "error");
         return;
     }
     if (listName.toLowerCase() === 'favourites') {
@@ -354,10 +364,10 @@ export async function createNewList() {
 }
 
 // Helper for the popup
-export async function addToWatchlist(list) {
-    const mediaData = mediaStore.get();
+export async function addToWatchlist(list, mediaData) {
+    if(mediaData == null) mediaData = mediaStore.get();
 
-    if (!mediaData || !mediaData.id) {
+    if (!mediaData) {
         showToast("No media loaded to save.", "error");
         return;
     }
@@ -368,7 +378,7 @@ export async function addToWatchlist(list) {
         if (result.status === 'duplicate') {
             showToast(`This is already in ${list.name}.`, "info");
         } else if (result.status === 'success') {
-            showToast(`Added to ${list.name}!`, "success");
+            showToast(`Added ${mediaData.title} to ${list.name}!`, "success");
             closeWatchlistPicker();
 
             await renderPersonalProfile();

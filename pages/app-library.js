@@ -115,13 +115,12 @@ export async function addToAppLibrary(item, sourceKey) {
     mediaData.activeEpisode = item.activeEpisode ?? null;
     mediaData.activeSeason = item.activeSeason ?? null;
 
-    emitStremioLibraryEvent(mediaData, 'libraryAdd');
-    return;
     try {
         saveEpisodeUrl(mediaData, sourceKey);
         await linkHashToMedia(mediaData, sourceKey);
-
+        
         //For library addons
+        emitStremioLibraryEvent(mediaData, 'libraryAdd');
         
         showToast(`Added ${mediaData.title} to library`, 'success');
     } catch (error) {
@@ -345,6 +344,7 @@ export function renderAppLibrary(items) {
                 libraryData.type = media.media_type;
                 libraryData.savedId = media.id || mediaIds[0];
                 libraryData.baseUrl = media?.base_url;
+                libraryData.poster = media?.poster_path;
 
                 // Local url/episode saves
                 const savedUrls = readEpisodeUrls(userId);

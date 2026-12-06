@@ -1506,6 +1506,23 @@
                                 </svg>
                                 <span>Queue</span>
                             </button>
+                            <div id="add-to-library-dropdown" class="relative inline-flex">
+                                <button id="add-to-library-btn" type="button" aria-expanded="false" aria-haspopup="menu"
+                                    aria-controls="add-to-library-menu"
+                                    class="inline-flex min-h-12 flex-none cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-r from-blue-700 to-blue-600 px-4 py-3 text-[15px] font-medium leading-5 tracking-normal text-white antialiased shadow-lg shadow-black/10 transition-[filter,transform] duration-200 ease-out hover:brightness-110 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 sm:px-5">
+                                    <span>Add to watchlist</span>
+                                    <svg id="add-to-library-chevron"
+                                        class="h-4 w-4 shrink-0 transition-transform duration-200" aria-hidden="true"
+                                        focusable="false" fill="none" stroke="currentColor">
+                                        <use href="#icon-arrow"></use>
+                                    </svg>
+                                </button>
+
+                                <div id="add-to-library-menu" role="menu" aria-labelledby="add-to-library-btn"
+                                    class="hidden custom-scrollbar absolute left-0 top-full z-50 mt-2 min-w-full w-max max-w-xs max-h-60 overflow-y-auto rounded-xl border border-slate-700 bg-slate-900/95 p-1.5 shadow-2xl backdrop-blur-xl">
+                                    <!-- Watchlist buttons injected here -->
+                                </div>
+                            </div>
                         </div>
                     </div>
                     <div
@@ -1757,17 +1774,27 @@
                             </svg>
                             <span id="add-library-label">Play</span>
                         </button>
-                        <button id="btn-add-watchlist" title="Save to Watchlist"
-                            class="bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white px-5 py-3.5 rounded-xl border border-slate-700/50 shadow-lg backdrop-blur transition-all group flex items-center justify-center">
-                            <svg class="w-6 h-6 group-hover:scale-110 transition-transform duration-200" fill="none"
-                                stroke="currentColor" viewBox="0 0 24 24">
-                                <use href="#icon-save"></use>
-                            </svg>
-                        </button>
+
+                        <div id="detail-watchlist-dropdown" class="relative inline-flex">
+                            <button id="btn-add-watchlist" type="button" title="Save to Watchlist"
+                                aria-label="Save to Watchlist" aria-expanded="false" aria-haspopup="menu"
+                                aria-controls="detail-watchlist-menu"
+                                class="bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white px-5 py-3.5 rounded-xl border border-slate-700/50 shadow-lg backdrop-blur transition-all group flex items-center justify-center">
+                                <svg class="w-6 h-6 group-hover:scale-110 transition-transform duration-200" fill="none"
+                                    stroke="currentColor" viewBox="0 0 24 24">
+                                    <use href="#icon-save"></use>
+                                </svg>
+                            </button>
+
+                            <div id="detail-watchlist-menu" role="menu" aria-labelledby="btn-add-watchlist"
+                                class="hidden custom-scrollbar absolute right-0 md:left-0 md:right-auto top-full z-50 mt-2 w-56 max-w-[calc(100vw-2rem)] max-h-60 overflow-y-auto rounded-xl border border-slate-700 bg-slate-900/95 p-1.5 shadow-2xl backdrop-blur-xl">
+                                <!-- Watchlist buttons injected here -->
+                            </div>
+                        </div>
                     </div>
 
                 </div>
-            </div> <!-- <-- Close the md:flex-row container HERE -->
+            </div>
 
             <div id="media-seasons"
                 class="hidden mt-10 md:mt-12 border-t border-slate-700/50 pt-6 w-full lg:w-[calc(100vw-3rem)] text-left">

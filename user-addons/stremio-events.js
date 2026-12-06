@@ -112,7 +112,6 @@ export function emitStremioLibraryEvent(media, action, episodeVideoIds = null) {
     console.log(media);
     const target = resolveStremioTarget(media);
     console.log(target);
-    return;
     if (!target) return;
 
     const addons = getMatchingTrackingAddons('library', target.type, target.metaId);

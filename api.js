@@ -6,6 +6,7 @@ import { showStreamPicker, submitStreamSource } from './user-addons/scraper-rend
 import { getLibraryActionLabel, getCurrentUserSettings } from './user-data/user-settings.js';
 import { getMediaDurationMinutes, selectFirstSource } from './utils/auto-stream.js';
 import { loadAniListDetailRows } from './user-data/anilist-recommendations.js';
+import { addToWatchlist, getAllWatchlists } from './user-data/profile.js';
 
 //#region State and Data
 
@@ -65,7 +66,8 @@ export async function openMasterDetail(mediaObject) {
     }
 
     // Fetch missing data
-    checkFullData(mediaObject, current);
+    await checkFullData(mediaObject, current);
+    initDetailWatchlistDropdown();
 }
 
 async function checkFullData(mediaObject, current = detailGeneration) {
@@ -443,6 +445,79 @@ export async function handlePlayAction(mediaObject) {
         playBtn.innerHTML = originalContent;
         playBtn.disabled = false;
     }
+}
+
+// Add to Watchlists
+export async function initDetailWatchlistDropdown() {
+    const dropdown = document.getElementById('detail-watchlist-dropdown');
+    const toggleBtn = document.getElementById('btn-add-watchlist');
+    const menu = document.getElementById('detail-watchlist-menu');
+    if (!dropdown || !toggleBtn || !menu) return;
+
+    const setOpen = (open) => {
+        menu.classList.toggle('hidden', !open);
+        toggleBtn.setAttribute('aria-expanded', String(open));
+    };
+
+    const renderMenu = async () => {
+        const lists = await getAllWatchlists();
+        menu.replaceChildren();
+
+        if (!lists.length) {
+            const empty = document.createElement('p');
+            empty.className = 'px-3 py-2 text-xs text-slate-400';
+            empty.textContent = 'No watchlists found.';
+            menu.appendChild(empty);
+            return;
+        }
+
+        lists.forEach((list) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.setAttribute('role', 'menuitem');
+            btn.className = 'flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-slate-200 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400';
+
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'truncate';
+            nameSpan.textContent = list.name;
+            btn.appendChild(nameSpan);
+
+            // Optional: show a checkmark if the current item is already in this list
+            //if (list.hasCurrentMedia) {
+            //    const check = document.createElement('span');
+            //    check.className = 'text-xs font-bold text-blue-400 shrink-0';
+            //    check.textContent = '✓';
+            //    btn.appendChild(check);
+            //}
+
+            btn.addEventListener('click', () => {
+                setOpen(false);
+                addToWatchlist(list);
+            });
+
+            menu.appendChild(btn);
+        });
+    };
+
+    toggleBtn.onclick = (e) => {
+        e.stopPropagation();
+        const willOpen = menu.classList.contains('hidden');
+        if (willOpen) renderMenu();
+        setOpen(willOpen);
+    };
+
+    document.addEventListener('click', (e) => {
+        if (!menu.classList.contains('hidden') && !dropdown.contains(e.target)) {
+            setOpen(false);
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !menu.classList.contains('hidden')) {
+            setOpen(false);
+            toggleBtn.focus();
+        }
+    });
 }
 
 //#region Anime Mapping

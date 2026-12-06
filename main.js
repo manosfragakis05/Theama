@@ -124,11 +124,6 @@ function setupStaticEventListeners() {
         profileShareBtn.addEventListener('click', shareMyProfile);
     }
 
-    const addWatchlistBtn = document.getElementById('btn-add-watchlist');
-    if (addWatchlistBtn) {
-        addWatchlistBtn.addEventListener('click', openWatchlists);
-    }
-
     // Addons input bar
     const toggleAddonBtn = document.getElementById('show-addon-input-btn');
     if (toggleAddonBtn) {

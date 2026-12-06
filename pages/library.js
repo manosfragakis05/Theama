@@ -431,7 +431,7 @@ function renderItem(item) {
 
         const libraryData = { ...getLibraryData(), torrents: [t] };
 
-        await openPicker(libraryData, libraryData.tmdbId, libraryData.title);
+        await openPicker(libraryData, libraryData.tmdbId, libraryData.title, "cloud-library");
     });
 
     return card;

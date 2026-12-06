@@ -187,14 +187,14 @@ function checkAuth() {
     if (key) {
         cancelTorboxPairing();
         // User is connected
-        connectedBadge.classList.replace('hidden', 'flex');
-        disconnectedBadge.classList.replace('flex', 'hidden');
+        connectedBadge.classList.remove('hidden');
+        disconnectedBadge.classList.add('hidden');
         authForm.classList.add('hidden');
         connectedActions.classList.remove('hidden');
     } else {
         // User is disconnected
-        connectedBadge.classList.replace('flex', 'hidden');
-        disconnectedBadge.classList.replace('hidden', 'flex');
+        connectedBadge.classList.add('hidden');
+        disconnectedBadge.classList.remove('hidden');
         authForm.classList.remove('hidden');
         connectedActions.classList.add('hidden');
 

@@ -22,11 +22,13 @@ import {
     triggerMediaDownload, cancelActiveDownload, ACTIVE_DOWNLOAD_END_EVENT,
     ACTIVE_DOWNLOAD_PROGRESS_EVENT, activeDownloads, getActiveDownloadKey
 } from '../streaming/download.js';
+import { addToWatchlist, getAllWatchlists } from '../user-data/profile.js';
+import { addToAppLibrary } from '../pages/app-library.js';
 
 //#region Open Logic
 let pickerGeneration = 0;
 
-export async function openPicker(libraryData, tmdbId, title) {
+export async function openPicker(libraryData, tmdbId, title, source="app-library") {
     const generation = ++pickerGeneration;
     const userId = appState.currentUser?.id;
 
@@ -78,7 +80,6 @@ export async function openPicker(libraryData, tmdbId, title) {
         seasonData = formatMediaMetadata(tmdbMediaData)
     }
 
-
     const torrentGroups = await buildTorrentGroups(torrents);
 
     const urlEpisodes = { ...cloudEpisodes, ...localEpisodes };
@@ -96,6 +97,7 @@ export async function openPicker(libraryData, tmdbId, title) {
     const pickerData = preparePickerGroups(normalizedGroups, { title: cleanName, tmdbId, fallbackImage, watchProgress });
 
     renderPickerUI(pickerData, list, formattedMetadata);
+    await renderWatchlistDropdown({...libraryData, tmdbId, title}, source);
 }
 
 export function closePicker() {
@@ -1246,7 +1248,7 @@ function showActiveDownloadUi(card, downloadKey, percent) {
 }
 
 // Render prepared seasons and episode cards; the caller supplies all source actions.
-function renderPickerView({ title, seasons, getSeason, onPlay, onShuffle, onQueue, onGroupQueue, onEpisodePlay, onEpisodeQueue, onEpisodeDownload }, listElement) {
+async function renderPickerView({ title, seasons, getSeason, onPlay, onShuffle, onQueue, onGroupQueue, onEpisodePlay, onEpisodeQueue, onEpisodeDownload }, listElement) {
     closeEpisodeMenus();
     pickerHeaderListeners?.abort();
     pickerHeaderListeners = new AbortController();
@@ -1276,9 +1278,25 @@ function renderPickerView({ title, seasons, getSeason, onPlay, onShuffle, onQueu
 
     document.getElementById('picker-series-title').textContent = title;
 
-    document.getElementById('picker-queue-btn')?.addEventListener('click', onQueue, headerListenerOptions);
     document.getElementById('picker-play-btn')?.addEventListener('click', onPlay, headerListenerOptions);
     document.getElementById('picker-shuffle-btn')?.addEventListener('click', onShuffle, headerListenerOptions);
+    document.getElementById('picker-queue-btn')?.addEventListener('click', onQueue, headerListenerOptions);
+
+    //const addToListSelect = document.getElementById('add-to-library-select');
+    //addToListSelect.replaceChildren();
+//
+    //const watchLists = await getAllWatchlists();
+    //const dummyOption = new Option('Add to watchlist', '', true, true);
+    //dummyOption.disabled = true;
+    //dummyOption.hidden = true;
+    //addToListSelect.appendChild(dummyOption);
+//
+    //watchLists.forEach(list => {
+    //    const option = document.createElement('option');
+    //    option.value = list.id;
+    //    option.textContent = list.name;
+    //    addToListSelect.appendChild(option);
+    //});
 
     const seasonContainer = document.getElementById('season-dropdown-container');
     const sourceContainer = document.getElementById('library-torrent-select');
@@ -1290,10 +1308,10 @@ function renderPickerView({ title, seasons, getSeason, onPlay, onShuffle, onQueu
         const groupElement = document.getElementById('picker-episode-group-template').content.firstElementChild.cloneNode(true);
         const row = groupElement.querySelector('.picker-episode-row');
         const cardTemplate = document.getElementById('episode-card-template').content.firstElementChild;
-        
+
         groupElement.querySelector('.picker-group-title').textContent = group.title;
         groupElement.setAttribute('aria-label', group.title);
-        
+
         const queueGroupButton = groupElement.querySelector('.picker-group-queue');
         queueGroupButton.setAttribute('aria-label', `Queue ${group.title}`);
         queueGroupButton.addEventListener('click', () => onGroupQueue(group));
@@ -1505,4 +1523,98 @@ function renderPickerView({ title, seasons, getSeason, onPlay, onShuffle, onQueu
         listElement.innerHTML = `<div class="col-span-full text-center text-slate-400 py-10">No video files found.</div>`;
     }
 }
+
+async function renderWatchlistDropdown(mediaObject, sourcePage) {
+    const lists = await getAllWatchlists();
+    
+    const dropdown = document.getElementById('add-to-library-dropdown');
+    const toggleBtn = document.getElementById('add-to-library-btn');
+    const toggleLabel = toggleBtn?.querySelector('span');
+    const menu = document.getElementById('add-to-library-menu');
+    const chevron = document.getElementById('add-to-library-chevron');
+    if (!dropdown || !toggleBtn || !menu) return;
+
+    const isCloudLibrary = sourcePage === 'cloud-library';
+
+    // Update trigger label (and reset it when opened from other pages)
+    if (toggleLabel) {
+        toggleLabel.textContent = isCloudLibrary ? 'Add to library' : 'Add to watchlist';
+    }
+
+    const setOpen = (open) => {
+        menu.classList.toggle('hidden', !open);
+        toggleBtn.setAttribute('aria-expanded', String(open));
+        chevron?.classList.toggle('rotate-180', open);
+    };
+
+    const createOptionButton = (label, onClick) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('role', 'menuitem');
+        btn.className = 'flex w-full items-center justify-between gap-4 rounded-lg px-4 py-3 text-left text-base font-medium leading-relaxed tracking-wide text-slate-100 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400';
+        btn.textContent = label;
+        btn.addEventListener('click', () => {
+            setOpen(false);
+            onClick();
+        });
+        return btn;
+    };
+
+    menu.replaceChildren();
+
+    // 1. Prepend "Add to library" first when opened from cloud-library
+    if (isCloudLibrary) {
+        menu.appendChild(
+            createOptionButton('Add to library', () => addToAppLibrary(mediaObject, mediaObject.torrents[0]?.hash))
+        );
+
+        if (lists?.length) {
+            const divider = document.createElement('div');
+            divider.setAttribute('role', 'separator');
+            divider.className = 'my-1 border-t border-slate-800';
+            menu.appendChild(divider);
+        }
+    }
+
+    // 2. Append watchlists (only show empty message if nothing was added at all)
+    if (!lists?.length && !isCloudLibrary) {
+        const empty = document.createElement('p');
+        empty.className = 'px-3 py-2 text-xs text-slate-400';
+        empty.textContent = 'No watchlists found.';
+        menu.appendChild(empty);
+    } else {
+        (lists || []).forEach((list) => {
+            menu.appendChild(
+                createOptionButton(list.name, () => addToWatchlist(list, mediaObject))
+            );
+        });
+    }
+
+    toggleBtn.onclick = (e) => {
+        e.stopPropagation();
+        setOpen(menu.classList.contains('hidden'));
+    };
+}
+
+// Close on outside click or Escape
+document.addEventListener('click', (e) => {
+    const dropdown = document.getElementById('add-to-library-dropdown');
+    const menu = document.getElementById('add-to-library-menu');
+    if (dropdown && menu && !menu.classList.contains('hidden') && !dropdown.contains(e.target)) {
+        menu.classList.add('hidden');
+        document.getElementById('add-to-library-btn')?.setAttribute('aria-expanded', 'false');
+        document.getElementById('add-to-library-chevron')?.classList.remove('rotate-180');
+    }
+});
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        const menu = document.getElementById('add-to-library-menu');
+        if (menu && !menu.classList.contains('hidden')) {
+            menu.classList.add('hidden');
+            document.getElementById('add-to-library-btn')?.setAttribute('aria-expanded', 'false');
+            document.getElementById('add-to-library-chevron')?.classList.remove('rotate-180');
+        }
+    }
+});
 //#endregion
