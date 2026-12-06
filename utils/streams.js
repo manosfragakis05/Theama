@@ -14,7 +14,7 @@ export async function getPlayableSource(episode) {
 
     const type = episode.mediaType || episode.media_type;
 
-    const ids = [episode.streamId, episode.imdbId, episode.id, episode.savedId, episode.sourceMediaId]
+    const ids = [episode.imdbId, episode.id,]
         .filter(value => value !== 'undefined' && value !== 'null');
 
     const id = ids.find(value => typeof value === 'string' && value.startsWith('kitsu:'))

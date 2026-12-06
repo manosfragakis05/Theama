@@ -10,10 +10,10 @@ export function getScrapingProviders() {
 }
 
 // Notify the caller as each add-on finishes; the final result keeps provider order.
-export async function loadAllAddonsParallel(type, streamId, season = null, episode = null, onAddonLoaded = null) {
+export async function loadAllAddonsParallel(type, id, season = null, episode = null, onAddonLoaded = null) {
     if (type === "tv") type = "series";
     const userAddons = getScrapingProviders();
-    const pathId = getStreamPathId(type, streamId, season, episode);
+    const pathId = getStreamPathId(type, id, season, episode);
 
     return Promise.all(userAddons.map(async addon => {
         const shortName = addon.name.split(' ')[0];
@@ -31,13 +31,13 @@ export async function loadAllAddonsParallel(type, streamId, season = null, episo
 }
 
 // Return true from onStreamsUpdated to stop fetching once a source is selected.
-export async function getAddonStreams(type, streamId, season = null, episode = null, onStreamsUpdated = null) {
+export async function getAddonStreams(type, id, season = null, episode = null, onStreamsUpdated = null) {
     const addons = getScrapingProviders();
     if (!addons.length) throw new Error('Install a streaming add-on in Settings to play this title.');
 
     if(type === "tv") type = "series";
 
-    const pathId = getStreamPathId(type, streamId, season, episode);
+    const pathId = getStreamPathId(type, id, season, episode);
     const streams = [];
     const controller = new AbortController();
     const { signal } = controller;
@@ -63,9 +63,9 @@ export async function getAddonStreams(type, streamId, season = null, episode = n
     return streams;
 }
 
-function getStreamPathId(type, streamId, season = null, episode = null) {
+function getStreamPathId(type, id, season = null, episode = null) {
     // Format the ID once for everyone
-    const safeId = String(streamId);
+    const safeId = String(id);
     let pathId = safeId;
 
     if (type === "series" || type === "tv" || type === "anime") {

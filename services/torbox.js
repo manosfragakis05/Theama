@@ -230,7 +230,7 @@ export async function addStreamtoTorbox(hash, rawStream, selectedMedia = null) {
     } else {
         response = await sendUrltoTorbox(rawStream.url);
     }
-    
+
     if (!response) return;
     await Promise.all([
         (async () => {
@@ -250,10 +250,9 @@ async function playAddedItem(source, media = mediaStore.get()) {
         closeStreamPicker();
         return await playNow({
             sourceType: media.hash ? 'addon' : 'url',
-            id: media.id, savedId: media.id, imdbId: media.imdbId,
-            sourceMediaId: String(media.id), streamId: media.streamId,
+            id: media.id, imdbId: media.imdbId, tmdbId: media.tmdbId,
+            mediaType: media.type === 'movie' ? 'movie' : 'tv',
             hash: media.hash, sourceUrl: source,
-            tmdbId: media.tmdbId, mediaType: media.type === 'movie' ? 'movie' : 'tv',
             seasonNumber: media.seasonNumber, episodeNumber: media.episodeNumber,
             watchEpisodeNumber: media.episodeNumber,
             title: media.title, thumbnail: media.poster, torrentName: media.title,

@@ -100,6 +100,7 @@ export async function addToAppLibrary(item, sourceKey) {
     const mediaData = {
         id: item.id,
         tmdbId: item.tmdbId,
+        imdbId: item.imdbId,
         type: item.type,
         title: item.title,
         poster: item.poster || null,
@@ -114,7 +115,7 @@ export async function addToAppLibrary(item, sourceKey) {
 
     mediaData.activeEpisode = item.activeEpisode ?? null;
     mediaData.activeSeason = item.activeSeason ?? null;
-
+    
     try {
         saveEpisodeUrl(mediaData, sourceKey);
         await linkHashToMedia(mediaData, sourceKey);
@@ -342,7 +343,7 @@ export function renderAppLibrary(items) {
                 let libraryData = [];
 
                 libraryData.type = media.media_type;
-                libraryData.savedId = media.id || mediaIds[0];
+                libraryData.id = media.id || mediaIds[0];
                 libraryData.baseUrl = media?.base_url;
                 libraryData.poster = media?.poster_path;
 

@@ -15,7 +15,7 @@ import { openPicker } from '../metadata/picker.js';
 
 import { createLibraryCard } from './library-renderer.js';
 import { createLibraryGrid } from './library-grid.js';
-import { loadAppLibrary, addToAppLibrary } from './app-library.js';
+import { loadAppLibrary } from './app-library.js';
 
 
 export function initializeLibraryTabs() {

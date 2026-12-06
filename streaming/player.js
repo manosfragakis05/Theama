@@ -723,7 +723,7 @@ async function catchDemoVideo(media, duration = 100) {
     const preferences = getCurrentUserSettings().user_preferences;
     const type = media.type || media.mediaType || media.media_type;
     const selectedMedia = {
-        id: media.savedId || media.sourceMediaId || media.id || media.imdbId || media.tmdbId,
+        id: media.id || media.tmdbId || media.imdbId,
         tmdbId: media.tmdbId ?? null,
         title: type === 'movie' ? media.title : media.seriesTitle || media.title,
         type,
@@ -733,10 +733,9 @@ async function catchDemoVideo(media, duration = 100) {
         activeEpisode: media.activeEpisode ?? media.watchEpisodeNumber ?? media.episodeNumber ?? null,
         activeSeason: media.activeSeason ?? media.seasonNumber ?? null,
         imdbId: media.imdbId ?? null,
-        streamId: media.streamId || media.id || null
     };
 
-    const ids = [media.streamId, media.imdbId, media.id, media.savedId, media.sourceMediaId]
+    const ids = [media.imdbId, media.id]
         .filter(value => value !== 'undefined' && value !== 'null');
 
     const id = ids.find(value => typeof value === 'string' && value.startsWith('kitsu:'))

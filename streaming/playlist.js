@@ -14,7 +14,7 @@ function createQueueItem(data, uid = crypto.randomUUID()) {
     const sourceType = data.sourceType || (hasUrl(data) ? 'url' : 'torrent');
     const valid = sourceType === 'url' ? hasUrl(data)
         : sourceType === 'addon' ? Boolean(hasUrl(data) || data.hash || data.sourceHashes?.length)
-            && Boolean(data.id || data.savedId || data.imdbId || data.sourceMediaId || data.streamId || data.tmdbId)
+            && Boolean(data.id || data.imdbId || data.tmdbId)
             : hasId(data.fid) && (Boolean(data.hash) || hasId(data.tid));
     if (!valid) throw new Error('This episode is missing its playback source.');
     const item = copy(data);
@@ -30,8 +30,8 @@ function itemKey(item) {
     if (item.sourceType === 'url') return `url:${item.sourceUrl}`;
     if (item.hash && hasId(item.fid)) return `hash:${item.hash.toLowerCase()}:${item.fid}`;
     if (item.sourceType === 'addon') {
-        return JSON.stringify(['addon', item.hash || item.sourceHashes, item.streamId || item.id || item.savedId
-            || item.imdbId || item.sourceMediaId || item.tmdbId, item.seasonNumber, item.episodeNumber]);
+        return JSON.stringify(['addon', item.hash || item.sourceHashes, item.id
+            || item.imdbId || item.tmdbId, item.seasonNumber, item.episodeNumber]);
     }
     return `${item.torboxType || 'torrent'}:${item.tid}:${item.fid}`;
 }

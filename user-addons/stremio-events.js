@@ -17,11 +17,9 @@ export function resolveStremioTarget(media) {
     if (!type) return null;
 
     const candidates = [
-        media.streamId,
-        media.imdbId,
-        media.id,
-        media.savedId,
-        media.sourceMediaId
+        media?.id,
+        media?.imdbId,
+        media?.tmdbId,
     ].filter(v => v != null && v !== '' && v !== 'undefined' && v !== 'null');
 
     let metaId =
@@ -109,7 +107,6 @@ export function emitStremioPlayerEvent(media, action, currentTimeSec, durationSe
  * Emit `/library/{type}/{metaId}/action={libraryAdd|libraryRemove|watched|unwatched}[&videoId=...].json`
  */
 export function emitStremioLibraryEvent(media, action, episodeVideoIds = null) {
-    console.log(media);
     const target = resolveStremioTarget(media);
     console.log(target);
     if (!target) return;

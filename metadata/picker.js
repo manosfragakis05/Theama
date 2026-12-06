@@ -28,7 +28,7 @@ import { addToAppLibrary } from '../pages/app-library.js';
 //#region Open Logic
 let pickerGeneration = 0;
 
-export async function openPicker(libraryData, tmdbId, title, source="app-library") {
+export async function openPicker(libraryData, tmdbId, title, source = "app-library") {
     const generation = ++pickerGeneration;
     const userId = appState.currentUser?.id;
 
@@ -58,7 +58,7 @@ export async function openPicker(libraryData, tmdbId, title, source="app-library
     picker.classList.remove('hidden');
     list.innerHTML = `<div class="col-span-full flex justify-center p-10">...Loading Spinner...</div>`;
 
-    const id = libraryData.savedId || libraryData.tmdbId || tmdbId;
+    const id = libraryData.id || libraryData.tmdbId;
     if (!id) {
         renderPickerUI(buildRawPickerData(torrents, title || torrents[0]?.name || 'Files'), list, null);
         return;
@@ -86,7 +86,7 @@ export async function openPicker(libraryData, tmdbId, title, source="app-library
     const urlGroups = buildUrlGroups(urlEpisodes, libraryData.type, cleanName, formattedMetadata?.poster);
 
     let groups = await loadEpisodeGroups(mergePickerGroups(torrentGroups, urlGroups), seasonData);
-    groups.savedId = id;
+    groups.id = id;
 
     if (generation !== pickerGeneration) return;
     if (userId !== appState.currentUser?.id) return;
@@ -97,7 +97,8 @@ export async function openPicker(libraryData, tmdbId, title, source="app-library
     const pickerData = preparePickerGroups(normalizedGroups, { title: cleanName, tmdbId, fallbackImage, watchProgress });
 
     renderPickerUI(pickerData, list, formattedMetadata);
-    await renderWatchlistDropdown({...libraryData, tmdbId, title}, source);
+    console.log(formattedMetadata, libraryData);
+    await renderWatchlistDropdown({ ...formattedMetadata, ...libraryData }, source);
 }
 
 export function closePicker() {
@@ -274,7 +275,7 @@ function mergePickerGroups(...groupSets) {
 // Preserve source references and metadata mappings without changing the input.
 function normalizePickerGroups(groups = {}) {
     const normalized = {};
-    if (groups?.savedId != null) normalized.savedId = groups.savedId;
+    if (groups?.id != null) normalized.id = groups.id;
 
     for (const [key, group] of Object.entries(groups || {})) {
         if (!group || !Array.isArray(group.files)) continue;
@@ -297,7 +298,6 @@ function normalizePickerGroups(groups = {}) {
                 tmdbId: file.tmdbId ?? null,
                 mediaType: file.mediaType ?? null,
                 imdbId: file.imdbId ?? null,
-                streamId: file.streamId ?? null,
                 fileTitle: file.fileTitle ?? '',
                 year: file.year ?? null,
                 season: file.season ?? seasonLabel,
@@ -747,7 +747,7 @@ function preparePickerGroups(franchiseGroups, { title: cleanName = '', tmdbId = 
 
     // In-Season groups not linked to the tab
     const sortedGroupKeys = Object.keys(franchiseGroups)
-        .filter(key => key !== 'savedId')
+        .filter(key => key !== 'id')
         .sort((keyA, keyB) => {
             const groupA = franchiseGroups[keyA];
             const groupB = franchiseGroups[keyB];
@@ -830,7 +830,6 @@ function preparePickerGroups(franchiseGroups, { title: cleanName = '', tmdbId = 
                 const episodeKey = `${seasonNumber}:${watchEpisodeNumber}`;
 
                 const episodeData = {
-                    savedId: franchiseGroups.savedId,
                     id: fileObj.id ?? (isMovieFile && episodeTmdbId != null ? `tmdb:${episodeTmdbId}` : null),
                     tid: sourceTorrent?.id ?? null,
                     torboxType: sourceTorrent?.torboxType === 'usenet' ? 'usenet' : 'torrent',
@@ -861,12 +860,6 @@ function preparePickerGroups(franchiseGroups, { title: cleanName = '', tmdbId = 
                     progressPercent: episodeTmdbId != null && watchProgress?.current_episode === episodeKey
                         ? progressPercent : null,
                     sourceType: 'torrent',
-                    ...(isUrl ? { sourceType: 'url', sourceUrl: fileObj.sourceUrl } : {}),
-                    ...(sourceTorrent?.addonMedia ? {
-                        sourceType: 'addon', sourceMediaId: String(sourceTorrent.addonMedia.id),
-                        sourceHashes: sourceTorrent.addonSources.map(source => source.hash).filter(Boolean),
-                        streamId: fileObj.streamId || String(sourceTorrent.addonMedia.streamId)
-                    } : {})
                 };
 
                 return episodeData;
@@ -1284,13 +1277,13 @@ async function renderPickerView({ title, seasons, getSeason, onPlay, onShuffle, 
 
     //const addToListSelect = document.getElementById('add-to-library-select');
     //addToListSelect.replaceChildren();
-//
+    //
     //const watchLists = await getAllWatchlists();
     //const dummyOption = new Option('Add to watchlist', '', true, true);
     //dummyOption.disabled = true;
     //dummyOption.hidden = true;
     //addToListSelect.appendChild(dummyOption);
-//
+    //
     //watchLists.forEach(list => {
     //    const option = document.createElement('option');
     //    option.value = list.id;
@@ -1354,78 +1347,134 @@ async function renderPickerView({ title, seasons, getSeason, onPlay, onShuffle, 
 
             const optionsMenu = card.querySelector('.picker-episode-menu');
             optionsMenu.id = `picker-episode-actions-${crypto.randomUUID()}`;
+            optionsMenu.popover = 'manual';
+
             let longPressTimer;
             let suppressClickTimer;
+            let menuDismissController = null;
             let activePointerId;
             let pressX = 0;
             let pressY = 0;
             let longPressTriggered = false;
             let suppressClick = false;
 
+            const armClickSuppression = (ms = 500) => {
+                suppressClick = true;
+                clearTimeout(suppressClickTimer);
+                suppressClickTimer = setTimeout(() => {
+                    suppressClick = false;
+                }, ms);
+            };
+
             const clearLongPress = () => {
                 clearTimeout(longPressTimer);
                 activePointerId = undefined;
             };
 
-            card.addEventListener('pointerdown', event => {
+            const positionMenuAroundCard = () => {
+                const cardRect = card.getBoundingClientRect();
+                const menuRect = optionsMenu.getBoundingClientRect();
+                const viewportWidth = document.documentElement.clientWidth;
+                const viewportHeight = window.innerHeight;
+
+                const cardMidY = cardRect.top + cardRect.height / 2;
+                const openAbove = cardMidY >= viewportHeight / 2;
+
+                const preferredTop = openAbove
+                    ? cardRect.top - menuRect.height - 8
+                    : cardRect.bottom + 8;
+
+                const maxTop = Math.max(8, viewportHeight - menuRect.height - 8);
+                const top = Math.min(Math.max(8, preferredTop), maxTop);
+
+                const preferredLeft = pressX - menuRect.width / 2;
+                const maxLeft = Math.max(8, viewportWidth - menuRect.width - 8);
+                const left = Math.min(Math.max(8, preferredLeft), maxLeft);
+
+                optionsMenu.style.margin = '0';
+                optionsMenu.style.left = `${left}px`;
+                optionsMenu.style.top = `${top}px`;
+            };
+
+            optionsMenu.addEventListener('toggle', (event) => {
+                menuDismissController?.abort();
+                menuDismissController = null;
+
+                if (event.newState === 'open') {
+                    menuDismissController = new AbortController();
+                    const { signal } = menuDismissController;
+
+                    document.addEventListener('pointerdown', (e) => {
+                        if (optionsMenu.contains(e.target)) return;
+                        armClickSuppression(400);
+                        optionsMenu.hidePopover();
+                    }, { capture: true, signal });
+
+                    document.addEventListener('keydown', (e) => {
+                        if (e.key === 'Escape') optionsMenu.hidePopover();
+                    }, { signal });
+                } else {
+                    longPressTriggered = false;
+                }
+            });
+
+            card.addEventListener('pointerdown', (event) => {
                 if (event.pointerType !== 'touch' || !event.isPrimary || event.target.closest('button')) return;
                 clearLongPress();
                 activePointerId = event.pointerId;
                 pressX = event.clientX;
                 pressY = event.clientY;
                 longPressTriggered = false;
-                card.setPointerCapture(event.pointerId);
 
                 longPressTimer = setTimeout(() => {
                     if (!card.isConnected) return;
                     longPressTriggered = true;
-                    suppressClick = true;
-                    clearTimeout(suppressClickTimer);
-                    suppressClickTimer = setTimeout(() => {
-                        suppressClick = false;
-                    }, 1200);
+                    armClickSuppression(600);
 
                     if (!optionsMenu.matches(':popover-open')) optionsMenu.showPopover();
                     requestAnimationFrame(() => {
-                        if (!optionsMenu.matches(':popover-open')) return;
-                        const menu = optionsMenu.getBoundingClientRect();
-                        const left = Math.max(8, Math.min(pressX,
-                            document.documentElement.clientWidth - menu.width - 8));
-                        const viewportHeight = window.innerHeight;
-                        const openAbove = pressY >= viewportHeight / 2;
-                        const preferredTop = openAbove
-                            ? pressY - menu.height - 12
-                            : pressY + 12;
-                        const maxTop = Math.max(8, viewportHeight - menu.height - 8);
-                        const top = Math.min(Math.max(8, preferredTop), maxTop);
-                        optionsMenu.style.left = `${left}px`;
-                        optionsMenu.style.top = `${top}px`;
+                        if (optionsMenu.matches(':popover-open')) positionMenuAroundCard();
                     });
                 }, 500);
             });
-            card.addEventListener('pointermove', event => {
+
+            card.addEventListener('pointermove', (event) => {
                 if (event.pointerId !== activePointerId) return;
                 if (Math.hypot(event.clientX - pressX, event.clientY - pressY) > 10) clearLongPress();
             });
-            for (const eventName of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-                card.addEventListener(eventName, event => {
-                    if (event.pointerId === activePointerId) clearLongPress();
+
+            for (const eventName of ['pointerup', 'pointercancel']) {
+                card.addEventListener(eventName, (event) => {
+                    if (event.pointerId !== activePointerId) return;
+                    if (longPressTriggered) armClickSuppression(500);
+                    if (eventName === 'pointercancel') longPressTriggered = false;
+                    clearLongPress();
                 });
             }
-            card.addEventListener('contextmenu', event => {
+
+            // Prevent mobile browsers from synthesizing a compatibility click on finger lift
+            card.addEventListener('touchend', (event) => {
+                if (longPressTriggered) {
+                    event.preventDefault();
+                    longPressTriggered = false;
+                }
+            }, { passive: false });
+
+            card.addEventListener('contextmenu', (event) => {
                 if (longPressTriggered || event.pointerType === 'touch') event.preventDefault();
             });
 
             card.onclick = (e) => {
-                if (suppressClick) {
+                const btn = e.target.closest('button');
+                const isMenuAction = btn && optionsMenu.contains(btn);
+
+                if (!isMenuAction && (optionsMenu.matches(':popover-open') || suppressClick)) {
                     suppressClick = false;
                     clearTimeout(suppressClickTimer);
                     e.preventDefault();
                     e.stopPropagation();
                     return;
                 }
-
-                const btn = e.target.closest('button');
 
                 if (btn?.dataset.action === 'download' || btn?.dataset.action === 'queue' || btn?.dataset.action === 'cancel-download') {
                     e.stopPropagation();
@@ -1525,8 +1574,9 @@ async function renderPickerView({ title, seasons, getSeason, onPlay, onShuffle, 
 }
 
 async function renderWatchlistDropdown(mediaObject, sourcePage) {
+    console.log(mediaObject);
     const lists = await getAllWatchlists();
-    
+
     const dropdown = document.getElementById('add-to-library-dropdown');
     const toggleBtn = document.getElementById('add-to-library-btn');
     const toggleLabel = toggleBtn?.querySelector('span');

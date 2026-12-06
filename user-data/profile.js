@@ -104,7 +104,7 @@ async function getListMedia(list) {
 async function saveMediaToList(mediaData, list) {
     const candidate = Number(mediaData.tmdbId);
     const payload = {
-        media_id: mediaData?.id || mediaData.savedId,
+        media_id: mediaData.id,
         tmdb_id: Number.isSafeInteger(candidate) && candidate > 0 ? candidate : null,
         media_type: mediaData.type,
         title: mediaData.title,
@@ -365,7 +365,7 @@ export async function createNewList() {
 
 // Helper for the popup
 export async function addToWatchlist(list, mediaData) {
-    const keysToCheck = ['id', 'tmdbId', 'savedId'];
+    const keysToCheck = ['id', 'tmdbId'];
 
     const hasNullExistingKey = !mediaData || keysToCheck.some(
         key => key in mediaData && mediaData[key] == null
