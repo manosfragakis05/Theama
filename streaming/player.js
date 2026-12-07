@@ -18,6 +18,7 @@ import {
 import { selectFirstSource } from '../utils/auto-stream.js';
 import { showStreamPicker, submitStreamSource } from '../user-addons/scraper-renderer.js';
 import { loadAllAddonsParallel } from '../user-addons/scrapers.js';
+import { fetchAddonSubtitles, loadSubtitleCues } from '../user-addons/subtitle-addons.js';
 
 const STORAGE_KEY = 'theama:subtitle-preset';
 
@@ -111,6 +112,8 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
     if (playback && !playback.isCurrent()) return;
     stopPlayback({ notify: !playback });
     queuePlayback = playback;
+    
+    console.log(media);
     media = media ? { ...media, completionCounted: false } : null;
     const generation = playbackGeneration;
     const isCurrentPlayback = () => generation === playbackGeneration && (!playback || playback.isCurrent());
@@ -161,6 +164,14 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
         }
     }
 
+    if (media && !media.fileName && !media.filename && url && !url.startsWith('blob:')) {
+        try {
+            const lastSegment = decodeURIComponent(new URL(url).pathname.split('/').pop() || '');
+            if (/\.(mkv|mp4|avi|webm|mov)$/i.test(lastSegment)) {
+                media.fileName = lastSegment;
+            }
+        } catch { }
+    }
 
     // Detect the final URL for remote streams, including addon playback URLs.
     if (!container) {
@@ -362,7 +373,7 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
 
     const isActiveInstance = () =>
         art === playerArt && generation === playbackGeneration;
-    
+
     const sendPlayerEvent = (action) => {
         if (!media || resumePending) return;
         if (!Number.isFinite(video.currentTime) || !Number.isFinite(video.duration) || video.duration < 1) return;
@@ -385,6 +396,7 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
 
     playerArt.on('video:playing', () => {
         if (art === playerArt && isCurrentPlayback()) playback?.onStatus('playing');
+        initTracksAndSubtitles();
         sendPlayerEvent('start');
     });
 
@@ -451,119 +463,167 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
     });
 
     // 2. THE SCOUT
-    let scoutSent = false;
-    playerArt.on('video:playing', async () => {
+    let tracksInitialized = false;
+
+    const initTracksAndSubtitles = async () => {
+        if (tracksInitialized || art !== playerArt || generation !== playbackGeneration) return;
+        tracksInitialized = true;
+
+        const gearBtn = playerArt.template.$bottom.querySelector('.art-control-setting');
+        const player = isMkv ? playerArt.mkvEngine : null;
+        const audioTracks = player ? player.getAudioTracks() : [];
+        const embeddedSubTracks = player ? player.getSubtitleTracks() : [];
+
+        // 1. Stream-bundled subtitles (exact match from stream.subtitles)
+        const streamSubTracks = (media?.streamSubtitles || [])
+            .filter(sub => sub?.url)
+            .map((sub, idx) => ({
+                id: `stream:${sub.id || idx}`,
+                url: sub.url,
+                label: `${langMap[sub.lang?.toLowerCase()] || sub.lang || 'Unknown'} [Stream]`
+            }));
+
         if (art !== playerArt || generation !== playbackGeneration) return;
-        if (isMkv && !scoutSent && playerArt.mkvEngine) {
 
-            scoutSent = true;
-            console.log("Fetching tracks from existing engine...");
+        // Fetch external addon subtitles in parallel
+        const addonSubTracks = media ? await fetchAddonSubtitles(media, localFileObject || url) : [];
+        const externalSubTracks = [...streamSubTracks, ...addonSubTracks];
 
-            try {
-                const player = playerArt.mkvEngine;
-                const audioTracks = player.getAudioTracks();
+        if (art !== playerArt || generation !== playbackGeneration) return;
 
-                // Fetch subtitle tracks from your custom engine
-                const subtitleTracks = player.getSubtitleTracks();
+        const hasAudioMenu = audioTracks && audioTracks.length > 1;
+        const hasSubMenu = (embeddedSubTracks && embeddedSubTracks.length > 0) || externalSubTracks.length > 0;
 
-                const gearBtn = playerArt.template.$bottom.querySelector('.art-control-setting');
-
-                const hasAudioMenu = audioTracks && audioTracks.length > 1;
-                const hasSubMenu = subtitleTracks && subtitleTracks.length > 0;
-
-                if (hasAudioMenu || hasSubMenu) {
-                    if (gearBtn) gearBtn.style.display = ''; // Unhide gear
-
-                    // --- AUDIO TRACKS ---
-                    if (hasAudioMenu) {
-                        const trackOptions = audioTracks.map((t, index) => {
-
-                            let langName = langMap[t.language] || (index === 0 ? 'Primary' : `Track ${t.track_number}`);
-                            const codecName = t.codec_id ? ` (${t.codec_id})` : '';
-                            return { html: `${langName}${codecName}`, trackNumber: t.track_number, default: index === 0 };
-                        });
-
-                        playerArt.setting.add({
-                            html: 'Audio Track',
-                            tooltip: trackOptions[0].html,
-                            selector: trackOptions,
-                            onSelect: async function (item) {
-                                if (art !== playerArt || generation !== playbackGeneration) return item.html;
-
-                                playerArt.notice.show = `Swapping audio...`;
-                                const savedTime = playerArt.currentTime;
-                                const wasPlaying = playerArt.playing;
-
-                                player.setAudioTrack(item.trackNumber);
-
-                                const restoreVideo = () => {
-
-                                    if (art === playerArt && generation === playbackGeneration) {
-                                        playerArt.currentTime = savedTime;
-                                        if (wasPlaying) playerArt.play();
-                                    }
-                                    playerArt.video.removeEventListener('loadeddata', restoreVideo);
-                                };
-                                playerArt.video.addEventListener('loadeddata', restoreVideo);
-
-                                return item.html;
-                            }
-                        });
-                    }
-
-                    // --- SUBTITLE TRACKS ---
-                    if (hasSubMenu) {
-                        const subOptions = subtitleTracks.map((t, index) => {
-                            // If you added the MKV Name extraction earlier, use it here!
-                            const customName = t.name ? `(${t.name}) ` : '';
-                            let langName = langMap[t.language] || `Subtitle ${t.track_number}`;
-
-                            // Match the engine: Set the first track (index 0) as the UI default
-                            return { html: `${customName}${langName}`, trackNumber: t.track_number, default: index === 0 };
-                        });
-
-                        // Add "Off", but set default to FALSE
-                        subOptions.unshift({ html: 'Off', trackNumber: -1, default: false });
-
-                        // Find whichever option we flagged as default to set the initial tooltip text
-                        const defaultSub = subOptions.find(opt => opt.default);
-
-                        playerArt.setting.add({
-                            html: 'Subtitles',
-                            tooltip: defaultSub.html, // Dynamically display the default track name
-                            selector: subOptions,
-                            onSelect: function (item) {
-                                if (art !== playerArt || generation !== playbackGeneration) return item.html;
-                                playerArt.notice.show = `Subtitles: ${item.html}`;
-
-                                player.setSubtitleTrack(item.trackNumber);
-
-                                return item.html;
-                            }
-                        });
-                        playerArt.setting.add({
-                            html: 'Subtitle Style',
-                            tooltip: subsPreset?.name || 'Default',
-                            selector: SUBTITLE_PRESETS.map((preset) => ({
-                                html: preset.name,
-                                default: preset.name === subsPreset?.name,
-                                preset,
-                            })),
-                            onSelect(item) {
-                                saveAndBroadcastPreset(item.preset);
-                                return item.html;
-                            },
-                        });
-                    }
-                } else {
-                    if (gearBtn) gearBtn.style.display = 'none';
-                }
-            } catch (e) {
-                console.warn("Scout failed to read tracks:", e);
-            }
+        if (!hasAudioMenu && !hasSubMenu) {
+            if (gearBtn) gearBtn.style.display = 'none';
+            return;
         }
-    });
 
+        if (gearBtn) gearBtn.style.display = '';
+
+        // --- AUDIO TRACKS ---
+        if (hasAudioMenu) {
+            const trackOptions = audioTracks.map((t, index) => {
+
+                let langName = langMap[t.language] || (index === 0 ? 'Primary' : `Track ${t.track_number}`);
+                const codecName = t.codec_id ? ` (${t.codec_id})` : '';
+                return { html: `${langName}${codecName}`, trackNumber: t.track_number, default: index === 0 };
+            });
+
+            playerArt.setting.add({
+                html: 'Audio Track',
+                tooltip: trackOptions[0].html,
+                selector: trackOptions,
+                onSelect: async function (item) {
+                    if (art !== playerArt || generation !== playbackGeneration) return item.html;
+
+                    playerArt.notice.show = `Swapping audio...`;
+                    const savedTime = playerArt.currentTime;
+                    const wasPlaying = playerArt.playing;
+
+                    player.setAudioTrack(item.trackNumber);
+
+                    const restoreVideo = () => {
+
+                        if (art === playerArt && generation === playbackGeneration) {
+                            playerArt.currentTime = savedTime;
+                            if (wasPlaying) playerArt.play();
+                        }
+                        playerArt.video.removeEventListener('loadeddata', restoreVideo);
+                    };
+                    playerArt.video.addEventListener('loadeddata', restoreVideo);
+
+                    return item.html;
+                }
+            });
+        }
+
+        // --- SUBTITLE TRACKS ---
+        if (hasSubMenu) {
+            const subOptions = [{ html: 'Off', source: 'off', default: embeddedSubTracks.length === 0 }];
+
+            // 1. Embedded MKV tracks (if any)
+            embeddedSubTracks.forEach((t, index) => {
+                const customName = t.name ? `(${t.name}) ` : '';
+                const langName = langMap[t.language] || `Subtitle ${t.track_number}`;
+                subOptions.push({
+                    html: `${customName}${langName} [Embedded]`,
+                    source: 'embedded',
+                    trackNumber: t.track_number,
+                    default: index === 0
+                });
+            });
+
+            // 2. External Stremio addon tracks
+            externalSubTracks.forEach((sub) => {
+                subOptions.push({
+                    html: sub.label,
+                    source: 'addon',
+                    url: sub.url,
+                    default: false
+                });
+            });
+
+            const defaultSub = subOptions.find(opt => opt.default) || subOptions[0];
+
+            playerArt.setting.add({
+                html: 'Subtitles',
+                tooltip: defaultSub.html,
+                selector: subOptions,
+                onSelect: async function (item) {
+                    if (art !== playerArt || generation !== playbackGeneration) return item.html;
+
+                    if (item.source === 'off') {
+                        playerArt.useExternalSubtitles = false;
+                        playerArt.externalSubtitleCues = [];
+                        player?.setSubtitleTrack(-1);
+                        playerArt.notice.show = 'Subtitles: Off';
+                        return item.html;
+                    }
+
+                    if (item.source === 'embedded') {
+                        playerArt.useExternalSubtitles = false;
+                        playerArt.externalSubtitleCues = [];
+                        player?.setSubtitleTrack(item.trackNumber);
+                        playerArt.notice.show = `Subtitles: ${item.html}`;
+                        return item.html;
+                    }
+
+                    if (item.source === 'addon') {
+                        playerArt.notice.show = 'Loading subtitles...';
+                        try {
+                            const cues = await loadSubtitleCues(item.url);
+                            if (art !== playerArt || generation !== playbackGeneration) return item.html;
+                            player?.setSubtitleTrack(-1);
+                            playerArt.externalSubtitleCues = cues;
+                            playerArt.useExternalSubtitles = true;
+                            playerArt.notice.show = `Subtitles: ${item.html}`;
+                        } catch (err) {
+                            console.warn('Failed to load addon subtitle:', err);
+                            playerArt.notice.show = 'Failed to load subtitles';
+                        }
+                        return item.html;
+                    }
+
+                    return item.html;
+                }
+            });
+
+            playerArt.setting.add({
+                html: 'Subtitle Style',
+                tooltip: subsPreset?.name || 'Default',
+                selector: SUBTITLE_PRESETS.map((preset) => ({
+                    html: preset.name,
+                    default: preset.name === subsPreset?.name,
+                    preset
+                })),
+                onSelect(item) {
+                    saveAndBroadcastPreset(item.preset);
+                    return item.html;
+                }
+            });
+        }
+    }
     document.getElementById('app-main')?.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -664,9 +724,21 @@ function mountSubtitleOverlay(playerArt, initialPreset) {
         overlay.style.setProperty('--theama-subtitle-shadow', preset.textShadow || 'none');
     };
 
+    const getExternalCues = () => {
+        const cues = playerArt.externalSubtitleCues;
+        if (!Array.isArray(cues) || cues.length === 0) return [];
+        const now = playerArt.video.currentTime;
+        return cues
+            .filter(c => now >= c.start && now <= c.end)
+            .flatMap(c => c.lines);
+    };
+
     const render = () => {
-        const cues = playerArt.mkvEngine?.getActiveSubtitleCues?.() || [];
-        const text = cues
+        const rawCues = playerArt.useExternalSubtitles
+            ? getExternalCues()
+            : (playerArt.mkvEngine?.getActiveSubtitleCues?.() || []);
+
+        const text = rawCues
             .map((cue) => String(cue).replace(/<[^>]*>/g, '').trim())
             .filter(Boolean);
         const nextText = text.join('\n\u0000');

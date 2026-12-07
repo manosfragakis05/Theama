@@ -97,7 +97,6 @@ export async function openPicker(libraryData, tmdbId, title, source = "app-libra
     const pickerData = preparePickerGroups(normalizedGroups, { title: cleanName, tmdbId, fallbackImage, watchProgress });
 
     renderPickerUI(pickerData, list, formattedMetadata);
-    console.log(formattedMetadata, libraryData);
     await renderWatchlistDropdown({ ...formattedMetadata, ...libraryData }, source);
 }
 
@@ -853,6 +852,7 @@ function preparePickerGroups(franchiseGroups, { title: cleanName = '', tmdbId = 
                     torrentName: sourceTorrent?.name || cleanName,
                     thumbnail: cardImage,
                     size: fileSize,
+                    videoSize: Number.isFinite(originalFile?.size) ? originalFile.size : null,
                     progressInSeconds: episodeTmdbId != null && watchProgress?.current_episode === episodeKey
                         ? position : 0,
                     watchedCounts: Number(watchedCounts[episodeKey]) || 0,
@@ -950,6 +950,7 @@ async function loadEpisodeGroups(franchiseGroups, formattedMedia) {
                 if (group.fileType !== 'TV') {
                     for (const file of group.files) {
                         file.id = getMediaId(file.tmdbSeason ?? group.tmdbSeason, parseInt(file.episode));
+                        file.imdbId = imdbId;
                         file.displayThumbnail = showBackdrop;
                     }
                     continue;
@@ -1023,6 +1024,7 @@ async function loadEpisodeGroups(franchiseGroups, formattedMedia) {
                     }
 
                     file.id = getMediaId(fetchSeason, targetEp);
+                    file.imdbId = imdbId;
 
                     if (!seasonCache[fetchSeason]) {
                         seasonCache[fetchSeason] = (await getTmdbSeasonEpisodes(tmdbId, fetchSeason)) || [];
@@ -1574,7 +1576,6 @@ async function renderPickerView({ title, seasons, getSeason, onPlay, onShuffle, 
 }
 
 async function renderWatchlistDropdown(mediaObject, sourcePage) {
-    console.log(mediaObject);
     const lists = await getAllWatchlists();
 
     const dropdown = document.getElementById('add-to-library-dropdown');

@@ -3,7 +3,7 @@ import { getAllAddons } from './user-addons.js';
 /**
  * Normalize your app's `media` object into Stremio { type, metaId, videoId }.
  */
-function encodeStremioId(id) {
+export function encodeStremioId(id) {
     return encodeURIComponent(id).replace(/%3A/gi, ':');
 }
 
