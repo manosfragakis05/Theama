@@ -6,6 +6,7 @@ import {
     renderHomeCarousel, renderHomeMessage, renderWatchProgress, renderWatchProgressMessage,
     renderHomeRecommendations, renderHomeRecommendationsMessage
 } from './home-renderer.js';
+import { fetchMediaMetadata } from '../metadata/metadata.js';
 
 let loadPromise = null;
 let loadedAt = 0;
@@ -138,17 +139,30 @@ export async function playWatchProgress(item) {
     try {
         if (!userId || item.userId !== userId) throw new Error('Sign in to resume your watch history.');
         if (!item.currentHash && !item.currentUrl) throw new Error('Choose this title from your library to save its playback source.');
+
         if (item.type === 'tv' && (!Number.isInteger(item.season) || !Number.isInteger(item.episode))) {
             throw new Error('Choose this episode from your library to save its playback details.');
         }
+
+        const tmdbMediaData = await fetchMediaMetadata(item.id, null, item.type);
+        console.log(tmdbMediaData);
+        const imdbId = tmdbMediaData?.imdbId || tmdbMediaData?.external_ids?.imdb_id || null;
+        
         await playNow({
             sourceType: item.currentHash ? 'torrent' : 'url',
-            hash: item.currentHash, fid: item.fileId, sourceUrl: item.currentUrl,
-            id: item.id, tmdbId: item.id, mediaType: item.type,
-            seasonNumber: item.season, episodeNumber: item.episode, watchEpisodeNumber: item.episode,
+            hash: item.currentHash,
+            fid: item.fileId,
+            sourceUrl: item.currentUrl,
+            id: item.id,
+            imdbId: imdbId || null,
+            mediaType: item.type,
+            seasonNumber: item.season,
+            episodeNumber: item.episode,
+            watchEpisodeNumber: item.episode,
             seriesTitle: item.type === 'tv' ? item.title : '',
             season: item.season != null ? `Season ${item.season}` : '',
-            title: item.episodeTitle || item.title, thumbnail: item.image,
+            title: item.episodeTitle || item.title,
+            thumbnail: item.image,
             progressInSeconds: item.completed ? 0 : item.positionSeconds
         });
     } catch (error) {
