@@ -841,6 +841,123 @@ option::checkmark {
     text-shadow: var(--theama-subtitle-shadow, 0 1px 2px rgb(0 0 0 / 0.8));
 }
 
+/* Modern Settings Menu (expands leftward, sizes to content, preserves mobile bounds) */
+.art-video-player .art-settings {
+    left: auto !important;
+    right: 12px !important;
+    width: max-content !important;
+    min-width: 230px;
+    max-width: min(420px, calc(100cqw - 24px));
+    height: auto !important;
+    max-height: calc(100% - var(--art-control-height, 40px) - var(--art-bottom-gap, 10px) - 20px) !important;
+    overflow-x: hidden;
+    overflow-y: auto;
+    background: rgb(15 23 42 / 0.88) !important;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgb(148 163 184 / 0.16);
+    border-radius: 12px !important;
+    box-shadow: 0 16px 36px rgb(0 0 0 / 0.5);
+    scrollbar-width: thin;
+    scrollbar-color: rgb(148 163 184 / 0.3) transparent;
+}
+
+.art-video-player .art-setting-panel {
+    width: 100% !important;
+    padding: 6px;
+    box-sizing: border-box;
+}
+
+.art-video-player .art-setting-header {
+    padding: 8px 10px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid rgb(148 163 184 / 0.14);
+    color: #f8fafc;
+    font-weight: 600;
+}
+
+.art-video-player .art-setting-item {
+    gap: 16px;
+    padding: 0 10px !important;
+    border-radius: 8px;
+    color: #e2e8f0;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.art-video-player .art-setting-item:hover {
+    background: rgb(59 130 246 / 0.14) !important;
+    color: #ffffff;
+}
+
+.art-video-player .art-setting-item.art-current {
+    background: rgb(59 130 246 / 0.2) !important;
+    color: #93c5fd;
+    font-weight: 600;
+}
+
+.art-video-player .art-setting-item-left {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Widen the selected-track preview on the root menu from Artplayer's 100px default */
+.art-video-player .art-setting-item-right-tooltip {
+    max-width: 165px !important;
+    color: #94a3b8;
+}
+
+/* Manual Subtitle Delay Stepper */
+.art-video-player .theama-sub-offset-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.art-video-player .theama-sub-offset-controls.is-disabled {
+    opacity: 0.45;
+}
+
+.art-video-player .theama-sub-offset-btn {
+    width: 26px;
+    height: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgb(148 163 184 / 0.24);
+    border-radius: 6px;
+    background: rgb(30 41 59 / 0.9);
+    color: #f8fafc;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.art-video-player .theama-sub-offset-btn:hover {
+    background: rgb(59 130 246 / 0.28);
+    border-color: rgb(96 165 250 / 0.5);
+}
+
+.art-video-player .theama-sub-offset-btn:active {
+    transform: scale(0.94);
+}
+
+.art-video-player .theama-sub-offset-val {
+    min-width: 52px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #e2e8f0;
+    cursor: pointer;
+    user-select: none;
+}
+
+
 #picker-backdrop,
 #detail-backdrop {
     mask-image: linear-gradient(to bottom,

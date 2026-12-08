@@ -799,7 +799,7 @@ function createPickerSourceSelector(sources, label) {
             ...[...sources].map(([sourceKey, source], index) => ({
                 value: sourceKey,
                 label: labels.indexOf(labels[index]) !== labels.lastIndexOf(labels[index])
-                    ? `${labels[index]} — Source ${index + 1}`
+                    ? `${labels[index]} - Source ${index + 1}`
                     : labels[index],
                 sourceData: source.sourceType === 'url' || !source.name ? null : customParser(source.name)
             }))

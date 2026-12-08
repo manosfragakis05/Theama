@@ -76,7 +76,7 @@ export function fetchAniListStats(connection, options) {
 export function fetchPublicAniListStats(userId, options) { return fetchStats(userId, null, options); }
 
 export function formatAniListTime(minutes) {
-    if (!Number.isFinite(minutes) || minutes < 0) return '—';
+    if (!Number.isFinite(minutes) || minutes < 0) return '-';
     const days = Math.floor(minutes / 1440);
     const hours = Math.floor(minutes % 1440 / 60);
     if (days) return `${days.toLocaleString()}d ${hours}h`;

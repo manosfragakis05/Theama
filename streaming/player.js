@@ -106,6 +106,18 @@ const langMap = {
     'cym': 'Welsh', 'fry': 'Western Frisian', 'wol': 'Wolof', 'xho': 'Xhosa',
     'yid': 'Yiddish', 'yor': 'Yoruba', 'zha': 'Zhuang', 'zul': 'Zulu'
 };
+const AUDIO_ICON = `
+<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+</svg>`;
+const SUBTITLES_ICON = `
+<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path style="fill:#000" d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+    <line x1="7" y1="8.5" x2="17" y2="8.5"></line>
+    <line x1="7" y1="12.5" x2="13" y2="12.5"></line>
+</svg>`;
 
 //#region Player
 export async function startPlayer(url, name, localFileObject = null, media = null, playback = null) {
@@ -476,15 +488,6 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
         const audioTracks = player ? player.getAudioTracks() : [];
         const embeddedSubTracks = player ? player.getSubtitleTracks() : [];
 
-        // 1. Stream-bundled subtitles (exact match from stream.subtitles)
-        //const streamSubTracks = (media?.streamSubtitles || [])
-        //    .filter(sub => sub?.url)
-        //    .map((sub, idx) => ({
-        //        id: `stream:${sub.id || idx}`,
-        //        url: sub.url,
-        //        label: `${langMap[sub.lang?.toLowerCase()] || sub.lang || 'Unknown'} [Stream]`
-        //    }));
-
         if (art !== playerArt || generation !== playbackGeneration) return;
 
         console.log(videoInfo);
@@ -528,6 +531,7 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
 
             playerArt.setting.add({
                 html: 'Audio Track',
+                icon: AUDIO_ICON,
                 tooltip: trackOptions[0].html,
                 selector: trackOptions,
                 onSelect: async function (item) {
@@ -556,14 +560,115 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
 
         // --- SUBTITLE TRACKS ---
         if (hasSubMenu) {
+            const subSyncCache = new Map(); // url -> { offset: number, locked: boolean }
+            let activeAddonUrl = null;
+            let lastSyncCheckMs = 0;
+
+            const formatOffset = (val) => {
+                const clean = Math.abs(val) < 0.005 ? 0 : Number(val.toFixed(2));
+                const formatted = clean.toFixed(clean % 1 === 0 ? 1 : 2).replace(/\.(\d)0$/, '.$1');
+                return `${clean > 0 ? '+' : ''}${formatted}s`;
+            };
+
+            const renderOffsetControlsHtml = () => {
+                const disabledClass = !activeAddonUrl || !playerArt.useExternalSubtitles ? ' is-disabled' : '';
+                const label = formatOffset(playerArt.externalSubtitleOffset || 0);
+                return `
+                    <div class="theama-sub-offset-controls${disabledClass}">
+                        <button type="button" class="theama-sub-offset-btn" data-step="-0.25" aria-label="Earlier 0.25s">−</button>
+                        <span class="theama-sub-offset-val" title="Tap to reset to 0.0s">${label}</span>
+                        <button type="button" class="theama-sub-offset-btn" data-step="0.25" aria-label="Later 0.25s">+</button>
+                    </div>
+                `;
+            };
+
+            const syncOffsetDisplay = () => {
+                const controls = playerArt.template.$setting?.querySelector('.theama-sub-offset-controls');
+                if (!controls?.parentElement) return;
+                controls.parentElement.innerHTML = renderOffsetControlsHtml();
+            };
+
+            const applyManualOffset = (nextOffset, noticePrefix = 'Subtitle Delay') => {
+                if (!activeAddonUrl || !playerArt.useExternalSubtitles) {
+                    playerArt.notice.show = 'Select an external subtitle track first';
+                    return;
+                }
+                const clamped = Math.max(-60, Math.min(60, Math.round(nextOffset * 100) / 100));
+                playerArt.externalSubtitleOffset = clamped;
+                subSyncCache.set(activeAddonUrl, { offset: clamped, locked: true });
+                syncOffsetDisplay();
+                playerArt.renderSubtitleOverlay?.();
+                playerArt.notice.show = `${noticePrefix}: ${formatOffset(clamped)}`;
+            };
+
+            const syncActiveAddonTrack = () => {
+                if (!activeAddonUrl || !playerArt.useExternalSubtitles || !player?.getReferenceSubtitleCues) {
+                    return;
+                }
+
+                const cached = subSyncCache.get(activeAddonUrl);
+                if (cached?.locked) return;
+
+                const { cues: refCues } = player.getReferenceSubtitleCues();
+                if (!refCues.length) return;
+
+                const { offset, confident } = solveSubtitleOffset(refCues, playerArt.externalSubtitleCues);
+                const shouldLock = confident && refCues.length >= 12;
+
+                subSyncCache.set(activeAddonUrl, { offset, locked: shouldLock });
+                if (playerArt.externalSubtitleOffset !== offset) {
+                    playerArt.externalSubtitleOffset = offset;
+                    syncOffsetDisplay();
+                    playerArt.renderSubtitleOverlay?.();
+                }
+            };
+
+            const onSyncTimeUpdate = () => {
+                if (!activeAddonUrl || subSyncCache.get(activeAddonUrl)?.locked) return;
+                const now = performance.now();
+                if (now - lastSyncCheckMs < 2000) return;
+                lastSyncCheckMs = now;
+                syncActiveAddonTrack();
+            };
+
+            const onSettingClick = (e) => {
+                const stepBtn = e.target.closest('.theama-sub-offset-btn');
+                if (stepBtn) {
+                    e.stopPropagation();
+                    const step = Number(stepBtn.dataset.step) || 0;
+                    applyManualOffset((playerArt.externalSubtitleOffset || 0) + step);
+                    return;
+                }
+
+                const resetVal = e.target.closest('.theama-sub-offset-val');
+                if (resetVal) {
+                    e.stopPropagation();
+                    applyManualOffset(0, 'Subtitle Delay Reset');
+                }
+            };
+
+            video.addEventListener('timeupdate', onSyncTimeUpdate);
+            playerArt.on('destroy', () => {
+                video.removeEventListener('timeupdate', onSyncTimeUpdate);
+            });
+
             const subOptions = [{ html: 'Off', source: 'off', default: embeddedSubTracks.length === 0 }];
 
             // 1. Embedded MKV tracks (if any)
             embeddedSubTracks.forEach((t, index) => {
-                const customName = t.name ? `(${t.name}) ` : '';
-                const langName = langMap[t.language] || `Subtitle ${t.track_number}`;
+                const langCode = String(t.language || '').toLowerCase().split('-')[0];
+                const langName = langMap[langCode] || `Subtitle ${t.track_number}`;
+
+                const cleanDesc = String(t.name || '')
+                    .replace(/\s*[\[(]0x[0-9a-f]+[\])]/gi, '')
+                    .trim();
+
+                const isRedundant = !cleanDesc
+                    || cleanDesc.toLowerCase() === langName.toLowerCase()
+                    || cleanDesc.toLowerCase() === langCode;
+
                 subOptions.push({
-                    html: `${customName}${langName} [Embedded]`,
+                    html: isRedundant ? langName : `${langName} - ${cleanDesc}`,
                     source: 'embedded',
                     trackNumber: t.track_number,
                     default: index === 0
@@ -584,22 +689,30 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
 
             playerArt.setting.add({
                 html: 'Subtitles',
+                icon: SUBTITLES_ICON,
                 tooltip: defaultSub.html,
                 selector: subOptions,
                 onSelect: async function (item) {
                     if (art !== playerArt || generation !== playbackGeneration) return item.html;
+                    syncOffsetDisplay();
 
                     if (item.source === 'off') {
+                        activeAddonUrl = null;
                         playerArt.useExternalSubtitles = false;
                         playerArt.externalSubtitleCues = [];
+                        playerArt.externalSubtitleOffset = 0;
+                        syncOffsetDisplay();
                         player?.setSubtitleTrack(-1);
                         playerArt.notice.show = 'Subtitles: Off';
                         return item.html;
                     }
 
                     if (item.source === 'embedded') {
+                        activeAddonUrl = null;
                         playerArt.useExternalSubtitles = false;
                         playerArt.externalSubtitleCues = [];
+                        playerArt.externalSubtitleOffset = 0;
+                        syncOffsetDisplay();
                         player?.setSubtitleTrack(item.trackNumber);
                         playerArt.notice.show = `Subtitles: ${item.html}`;
                         return item.html;
@@ -610,10 +723,23 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
                         try {
                             const cues = await loadSubtitleCues(item.url);
                             if (art !== playerArt || generation !== playbackGeneration) return item.html;
+
+                            activeAddonUrl = item.url;
                             player?.setSubtitleTrack(-1);
                             playerArt.externalSubtitleCues = cues;
+                            playerArt.externalSubtitleOffset = subSyncCache.get(item.url)?.offset || 0;
                             playerArt.useExternalSubtitles = true;
-                            playerArt.notice.show = `Subtitles: ${item.html}`;
+
+                            lastSyncCheckMs = performance.now();
+                            syncActiveAddonTrack();
+                            syncOffsetDisplay();
+                            playerArt.renderSubtitleOverlay?.();
+
+                            const appliedOffset = playerArt.externalSubtitleOffset;
+                            const offsetLabel = appliedOffset
+                                ? ` (${appliedOffset > 0 ? '+' : ''}${appliedOffset}s)`
+                                : '';
+                            playerArt.notice.show = `Subtitles: ${item.html}${offsetLabel}`;
                         } catch (err) {
                             console.warn('Failed to load addon subtitle:', err);
                             playerArt.notice.show = 'Failed to load subtitles';
@@ -624,6 +750,25 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
                     return item.html;
                 }
             });
+
+            playerArt.setting.add({
+                name: 'subtitle-offset',
+                html: 'Subtitle Delay',
+                tooltip: renderOffsetControlsHtml(),
+                onClick(item, $dom, event) {
+                    const target = event?.target || window.event?.target;
+                    const stepBtn = target?.closest?.('.theama-sub-offset-btn');
+                    if (stepBtn) {
+                        const step = Number(stepBtn.dataset.step) || 0;
+                        applyManualOffset((playerArt.externalSubtitleOffset || 0) + step);
+                    } else if (target?.closest?.('.theama-sub-offset-val')) {
+                        applyManualOffset(0, 'Subtitle Delay Reset');
+                    }
+                    return renderOffsetControlsHtml();
+                }
+            });
+
+            syncOffsetDisplay();
 
             playerArt.setting.add({
                 html: 'Subtitle Style',
@@ -743,7 +888,7 @@ function mountSubtitleOverlay(playerArt, initialPreset) {
     const getExternalCues = () => {
         const cues = playerArt.externalSubtitleCues;
         if (!Array.isArray(cues) || cues.length === 0) return [];
-        const now = playerArt.video.currentTime;
+        const now = playerArt.video.currentTime - (playerArt.externalSubtitleOffset || 0);
         return cues
             .filter(c => now >= c.start && now <= c.end)
             .flatMap(c => c.lines);
@@ -770,6 +915,8 @@ function mountSubtitleOverlay(playerArt, initialPreset) {
         }));
     };
 
+    playerArt.renderSubtitleOverlay = render;
+
     const onPresetChange = (event) => applyPreset(event.detail);
     const onSizeChange = (event) => applySubtitleSizeToOverlay(overlay, event.detail);
     const cleanup = () => {
@@ -790,6 +937,73 @@ function mountSubtitleOverlay(playerArt, initialPreset) {
     window.addEventListener('theama:subtitle-preset-change', onPresetChange);
     window.addEventListener('theama:subtitle-size-change', onSizeChange);
     playerArt.on('destroy', cleanup);
+}
+
+// Align external subtitles
+function solveSubtitleOffset(referenceCues, externalCues, {
+    maxOffsetSec = 15,
+    binSizeSec = 0.05
+} = {}) {
+    if (!referenceCues?.length || !externalCues?.length) {
+        return { offset: 0, confident: false };
+    }
+
+    const toMergedBins = (cues) => {
+        const sorted = [...cues]
+            .filter(c => c.end > c.start && (c.end - c.start) >= 0.3)
+            .sort((a, b) => a.start - b.start);
+
+        const bins = new Set();
+        let prevEnd = -1;
+        for (const cue of sorted) {
+            const start = prevEnd >= 0 && (cue.start - prevEnd) < 0.15 ? prevEnd : cue.start;
+            const firstBin = Math.floor(start / binSizeSec);
+            const lastBin = Math.ceil(cue.end / binSizeSec);
+            for (let b = firstBin; b <= lastBin; b++) bins.add(b);
+            prevEnd = Math.max(prevEnd, cue.end);
+        }
+        return bins;
+    };
+
+    const refBins = toMergedBins(referenceCues);
+    if (!refBins.size) return { offset: 0, confident: false };
+
+    // Only compare external cues inside the currently buffered MKV dialogue window
+    let minRef = Infinity;
+    let maxRef = -Infinity;
+    for (const c of referenceCues) {
+        if (c.start < minRef) minRef = c.start;
+        if (c.end > maxRef) maxRef = c.end;
+    }
+
+    const windowExtCues = externalCues.filter(
+        c => c.end >= (minRef - maxOffsetSec) && c.start <= (maxRef + maxOffsetSec)
+    );
+    const extBins = toMergedBins(windowExtCues);
+    if (!extBins.size) return { offset: 0, confident: false };
+
+    const maxShiftBins = Math.round(maxOffsetSec / binSizeSec);
+    let bestShift = 0;
+    let bestMatches = -1;
+
+    for (let shift = -maxShiftBins; shift <= maxShiftBins; shift++) {
+        let matches = 0;
+        for (const bin of extBins) {
+            if (refBins.has(bin + shift)) matches++;
+        }
+        if (matches > bestMatches) {
+            bestMatches = matches;
+            bestShift = shift;
+        }
+    }
+
+    const overlapRatio = bestMatches / Math.min(refBins.size, extBins.size);
+    const confident = overlapRatio >= 0.18;
+
+    return {
+        offset: confident ? Number((bestShift * binSizeSec).toFixed(2)) : 0,
+        confident
+    };
 }
 
 function saveAndBroadcastPreset(preset) {

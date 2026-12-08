@@ -5,7 +5,7 @@ const categories = [
     { key: 'mostWatched', label: 'Most watched', theme: 'watched', unit: 'episodes', empty: 'No episodes logged yet.', hint: 'Ranked by episode progress on AniList.' },
     { key: 'highestRated', label: 'Highest rated', theme: 'rated', unit: '/ 100', empty: 'No ratings recorded yet.', hint: 'Personal ratings, converted to a 100-point scale.' }
 ];
-const number = value => Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: 1 }) : '—';
+const number = value => Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: 1 }) : '-';
 let generation = 0;
 let controller = null;
 let owner = null;

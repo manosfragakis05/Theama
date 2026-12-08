@@ -64,8 +64,10 @@ export async function probeStreamInfo(url) {
         let path = String(name || '').split(/[?#]/)[0];
         try { path = decodeURIComponent(path); } catch (_) { }
         const extension = /\.(mkv|mp4|m4v|webm|mov|qt|avi|ts|m2ts|mts|mpeg|mpg|ogg|ogv|flv|asf|wmv)$/i.exec(path)?.[1].toLowerCase();
-        return ({ m4v: 'mp4', qt: 'mov', m2ts: 'ts', mts: 'ts', mpg: 'mpeg',
-            ogv: 'ogg', wmv: 'asf' })[extension] || extension || null;
+        return ({
+            m4v: 'mp4', qt: 'mov', m2ts: 'ts', mts: 'ts', mpg: 'mpeg',
+            ogv: 'ogg', wmv: 'asf'
+        })[extension] || extension || null;
     };
 
     let container = null;
@@ -123,7 +125,7 @@ export async function probeStreamInfo(url) {
         } finally {
             clearTimeout(timeoutId);
             controller.abort();
-            if (response?.body) await response.body.cancel().catch(() => {});
+            if (response?.body) await response.body.cancel().catch(() => { });
         }
     }
 
@@ -153,7 +155,7 @@ export async function probeStreamInfo(url) {
         } finally {
             clearTimeout(timeoutId);
             controller.abort();
-            if (tailRes?.body) await tailRes.body.cancel().catch(() => {});
+            if (tailRes?.body) await tailRes.body.cancel().catch(() => { });
         }
     }
 
@@ -311,7 +313,7 @@ class FetchWatchdog {
         clearTimeout(this._timer);
         this._timer = setTimeout(() => {
             this.controller.abort(new DOMException(
-                `No response/activity for ${this.timeoutMs}ms — treating connection as stalled.`,
+                `No response/activity for ${this.timeoutMs}ms - treating connection as stalled.`,
                 'TimeoutError'
             ));
         }, this.timeoutMs);
@@ -330,8 +332,10 @@ class MKVFetcher {
         this.source = source;
         this.type = source instanceof File ? 'file' : 'url';
         this.size = Infinity;
-        this.stats = { rangeRequests: 0, rangeBytesRequested: 0, streamReads: 0,
-            streamBytesRead: 0, streamBytesDelivered: 0, earlyRangeStops: 0 };
+        this.stats = {
+            rangeRequests: 0, rangeBytesRequested: 0, streamReads: 0,
+            streamBytesRead: 0, streamBytesDelivered: 0, earlyRangeStops: 0
+        };
     }
 
     // SETS SIZE REGARDLESS OF TYPE
@@ -508,10 +512,10 @@ class MKVFetcher {
             watchdog.dispose();
             if (reader) {
                 if (response && received < end - start) this.stats.earlyRangeStops++;
-                if (!completed) await reader.cancel().catch(() => {});
+                if (!completed) await reader.cancel().catch(() => { });
                 reader.releaseLock();
             } else if (response?.body) {
-                await response.body.cancel().catch(() => {});
+                await response.body.cancel().catch(() => { });
             }
             // cancel() already closes the body. Abort only on a real timeout or
             // external cancellation, not after every successful range read.
@@ -744,8 +748,10 @@ class CoreEngine {
         this._videoKeyframes = [];
         this._bufferTarget = STREAM_BUFFER_TARGET_SECONDS;
         this._bufferWaiters = new Set();
-        this._performanceStats = { parseCalls: 0, parsedBytes: 0, parseMs: 0,
-            maxParseMs: 0, parseYields: 0, segments: 0, segmentBytes: 0, maxSegmentBytes: 0 };
+        this._performanceStats = {
+            parseCalls: 0, parsedBytes: 0, parseMs: 0,
+            maxParseMs: 0, parseYields: 0, segments: 0, segmentBytes: 0, maxSegmentBytes: 0
+        };
     }
 
     getPerformanceStats() {
@@ -897,197 +903,197 @@ class CoreEngine {
         await ensureWasm();
         let ptr = wasm._alloc_memory(capacity);
         try {
-        let memBuffer = getWasmMemory();
-        let wasmHeap = new Uint8Array(memBuffer, ptr, capacity);
+            let memBuffer = getWasmMemory();
+            let wasmHeap = new Uint8Array(memBuffer, ptr, capacity);
 
-        let currentSize = 0;
-        let absoluteFileOffset = 0;
-        let clusterFound = false;
-        let firstClusterIndex = 0; // The clean slice marker
-
-
-        while (!clusterFound && absoluteFileOffset < this.sourceInput.size && currentSize < maxProbe) {
-            let jumped = false;
-
-            // 1. Calculate a bounded end to stop ghost connections
-            const probeEnd = Math.min(absoluteFileOffset + capacity, this.sourceInput.size);
-
-            // 2. Request only up to probeEnd instead of this.sourceInput.size
-            for await (const chunk of this.sourceInput.stream(absoluteFileOffset, probeEnd)) {
+            let currentSize = 0;
+            let absoluteFileOffset = 0;
+            let clusterFound = false;
+            let firstClusterIndex = 0; // The clean slice marker
 
 
-                if (currentSize + chunk.length > capacity) {
-                    let oldPtr = ptr;
-                    let oldCapacity = capacity;
-                    capacity = Math.max(capacity * 2, currentSize + chunk.length);
-                    ptr = wasm._alloc_memory(capacity);
-                    let freshBuffer = getWasmMemory();
-                    let oldView = new Uint8Array(freshBuffer, oldPtr, currentSize);
-                    let newWasmHeap = new Uint8Array(freshBuffer, ptr, capacity);
-                    newWasmHeap.set(oldView);
-                    wasm._free_memory(oldPtr, oldCapacity);
-                    wasmHeap = newWasmHeap;
-                } else if (wasmHeap.buffer.byteLength === 0) {
-                    wasmHeap = new Uint8Array(getWasmMemory(), ptr, capacity);
-                }
+            while (!clusterFound && absoluteFileOffset < this.sourceInput.size && currentSize < maxProbe) {
+                let jumped = false;
 
-                wasmHeap.set(chunk, currentSize);
+                // 1. Calculate a bounded end to stop ghost connections
+                const probeEnd = Math.min(absoluteFileOffset + capacity, this.sourceInput.size);
 
-                let scanStart = Math.max(0, currentSize - 8);
-                currentSize += chunk.length;
-                absoluteFileOffset += chunk.length;
+                // 2. Request only up to probeEnd instead of this.sourceInput.size
+                for await (const chunk of this.sourceInput.stream(absoluteFileOffset, probeEnd)) {
 
-                for (let i = scanStart; i < currentSize - 4; i++) {
-                    if (wasmHeap[i] === 0x1F && wasmHeap[i + 1] === 0x43 &&
-                        wasmHeap[i + 2] === 0xB6 && wasmHeap[i + 3] === 0x75) {
-                        console.log(`[Probe] CLUSTER FOUND at absolute offset: ${absoluteFileOffset - currentSize + i}`); // ADD THIS
 
-                        clusterFound = true;
-                        this.firstClusterOffset = absoluteFileOffset - currentSize + i;
-                        firstClusterIndex = i; // Save exact byte where headers end
-
-                        break;
+                    if (currentSize + chunk.length > capacity) {
+                        let oldPtr = ptr;
+                        let oldCapacity = capacity;
+                        capacity = Math.max(capacity * 2, currentSize + chunk.length);
+                        ptr = wasm._alloc_memory(capacity);
+                        let freshBuffer = getWasmMemory();
+                        let oldView = new Uint8Array(freshBuffer, oldPtr, currentSize);
+                        let newWasmHeap = new Uint8Array(freshBuffer, ptr, capacity);
+                        newWasmHeap.set(oldView);
+                        wasm._free_memory(oldPtr, oldCapacity);
+                        wasmHeap = newWasmHeap;
+                    } else if (wasmHeap.buffer.byteLength === 0) {
+                        wasmHeap = new Uint8Array(getWasmMemory(), ptr, capacity);
                     }
 
-                    if (wasmHeap[i] === 0x19 && wasmHeap[i + 1] === 0x41 &&
-                        wasmHeap[i + 2] === 0xA4 && wasmHeap[i + 3] === 0x69) {
+                    wasmHeap.set(chunk, currentSize);
 
-                        const vint = readVintJS(wasmHeap, i + 4, currentSize);
-                        if (vint) {
-                            if (vint.value < 1024 * 1024) continue;
+                    let scanStart = Math.max(0, currentSize - 8);
+                    currentSize += chunk.length;
+                    absoluteFileOffset += chunk.length;
 
-                            const skipAmount = 4 + vint.length + vint.value;
-                            this.log(`Attachments skipped! Size: ${(vint.value / 1024 / 1024).toFixed(2)} MB.`);
+                    for (let i = scanStart; i < currentSize - 4; i++) {
+                        if (wasmHeap[i] === 0x1F && wasmHeap[i + 1] === 0x43 &&
+                            wasmHeap[i + 2] === 0xB6 && wasmHeap[i + 3] === 0x75) {
+                            console.log(`[Probe] CLUSTER FOUND at absolute offset: ${absoluteFileOffset - currentSize + i}`); // ADD THIS
 
-                            const startOfBufferOffset = absoluteFileOffset - currentSize;
-                            absoluteFileOffset = startOfBufferOffset + i + skipAmount;
-                            currentSize = i;
+                            clusterFound = true;
+                            this.firstClusterOffset = absoluteFileOffset - currentSize + i;
+                            firstClusterIndex = i; // Save exact byte where headers end
 
-                            jumped = true;
                             break;
                         }
+
+                        if (wasmHeap[i] === 0x19 && wasmHeap[i + 1] === 0x41 &&
+                            wasmHeap[i + 2] === 0xA4 && wasmHeap[i + 3] === 0x69) {
+
+                            const vint = readVintJS(wasmHeap, i + 4, currentSize);
+                            if (vint) {
+                                if (vint.value < 1024 * 1024) continue;
+
+                                const skipAmount = 4 + vint.length + vint.value;
+                                this.log(`Attachments skipped! Size: ${(vint.value / 1024 / 1024).toFixed(2)} MB.`);
+
+                                const startOfBufferOffset = absoluteFileOffset - currentSize;
+                                absoluteFileOffset = startOfBufferOffset + i + skipAmount;
+                                currentSize = i;
+
+                                jumped = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (clusterFound || jumped) break;
+                    if (currentSize >= maxProbe) break;
+                }
+                // Leaving the async iterator cancels its reader without aborting a
+                // successful fetch. Real fetch failures must propagate to load().
+                if (clusterFound) break;
+            }
+
+            if (!clusterFound) throw new Error("Could not find Video Track.");
+
+            this.segmentPayloadStart = patchSegmentToUnknown(wasmHeap.subarray(0, currentSize));
+            if (this.segmentPayloadStart == null) throw new Error("Missing MKV Segment header.");
+
+            this.initialHeaderData = wasmHeap.slice(0, firstClusterIndex);
+
+            let jsonPtr = wasm._get_mkv_info_fast_json(ptr, currentSize);
+
+            const jsonStr = wasm.UTF8ToString(jsonPtr);
+
+            this.mkvHeader = JSON.parse(jsonStr);
+            wasm._free_string(jsonPtr);
+            wasm._free_memory(ptr, capacity);
+            ptr = 0;
+
+            const videoTrack = (this.mkvHeader.tracks && this.mkvHeader.tracks.length > 0)
+                ? this.mkvHeader.tracks.find(t => t.track_type === "video")
+                : null;
+
+            if (!videoTrack) {
+                throw new Error('No video track found in the MKV headers.');
+            }
+
+            if (videoTrack.codec_id !== "V_MPEG4/ISO/AVC" && videoTrack.codec_id !== "V_MPEGH/ISO/HEVC") {
+                this.log(`Critical: Unsupported video codec ${videoTrack.codec_id}`);
+                alert(`Sorry, only H.264 and HEVC (H.265) video tracks are supported!`);
+                throw new Error("Unsupported video codec.");
+            }
+
+            if (!isMseTypeSupported(`video/mp4; codecs="${videoTrack.codec_string}"`)) {
+                const error = new Error(`This browser/device cannot play ${videoTrack.codec_string} video (${videoTrack.width}x${videoTrack.height}). Try a compatible H.264 file; this player does not convert video.`);
+                // Keep probe details available to the UI after feed() cleans up.
+                error.videoTrack = videoTrack;
+                throw error;
+            }
+
+            this.audioTracks = this.mkvHeader.tracks.filter(t => t.track_type === "audio");
+            const { track: audioTrack, canPlayNatively } = await this._selectInitialAudioTrack(videoTrack);
+
+            if (this.mkvHeader.cues_position) {
+                const pos = this.segmentPayloadStart + Number(this.mkvHeader.cues_position);
+
+                // 1. Fetch just the first 12 bytes of the Cues element to read its size header
+                const headerBytes = await this.sourceInput.read(pos, pos + 12, null);
+
+                // 2. Verify it's actually the Cues ID (0x1C53BB6B)
+                let totalCuesSize = 0;
+                if (headerBytes.length >= 5 && headerBytes[0] === 0x1C && headerBytes[1] === 0x53 &&
+                    headerBytes[2] === 0xBB && headerBytes[3] === 0x6B) {
+
+                    // 3. Calculate the exact payload size using your existing VINT reader
+                    const vint = readVintJS(headerBytes, 4, headerBytes.length);
+                    if (vint) {
+                        totalCuesSize = 4 + vint.length + vint.value;
                     }
                 }
 
-                if (clusterFound || jumped) break;
-                if (currentSize >= maxProbe) break;
-            }
-            // Leaving the async iterator cancels its reader without aborting a
-            // successful fetch. Real fetch failures must propagate to load().
-            if (clusterFound) break;
-        }
+                // 4. Fetch the exact size, with a 5MB fallback just in case the file is corrupted
+                const endPos = totalCuesSize > 0
+                    ? pos + totalCuesSize
+                    : Math.min(pos + (5 * 1024 * 1024), this.sourceInput.size);
 
-        if (!clusterFound) throw new Error("Could not find Video Track.");
+                const cuesData = await this.sourceInput.read(pos, endPos, null);
 
-        this.segmentPayloadStart = patchSegmentToUnknown(wasmHeap.subarray(0, currentSize));
-        if (this.segmentPayloadStart == null) throw new Error("Missing MKV Segment header.");
+                const cPtr = wasm._alloc_memory(cuesData.length);
+                new Uint8Array(getWasmMemory(), cPtr, cuesData.length).set(cuesData);
 
-        this.initialHeaderData = wasmHeap.slice(0, firstClusterIndex);
+                let cJsonPtr = wasm._parse_cues_json(cPtr, cuesData.length);
+                this.cueMap = JSON.parse(wasm.UTF8ToString(cJsonPtr));
+                const scale = (this.mkvHeader.timestamp_scale || 1000000) / 1000000;
+                for (const cue of this.cueMap) cue.time *= scale;
+                this.cueMap.sort((a, b) => a.time - b.time);
 
-        let jsonPtr = wasm._get_mkv_info_fast_json(ptr, currentSize);
-
-        const jsonStr = wasm.UTF8ToString(jsonPtr);
-
-        this.mkvHeader = JSON.parse(jsonStr);
-        wasm._free_string(jsonPtr);
-        wasm._free_memory(ptr, capacity);
-        ptr = 0;
-
-        const videoTrack = (this.mkvHeader.tracks && this.mkvHeader.tracks.length > 0)
-            ? this.mkvHeader.tracks.find(t => t.track_type === "video")
-            : null;
-
-        if (!videoTrack) {
-            throw new Error('No video track found in the MKV headers.');
-        }
-
-        if (videoTrack.codec_id !== "V_MPEG4/ISO/AVC" && videoTrack.codec_id !== "V_MPEGH/ISO/HEVC") {
-            this.log(`Critical: Unsupported video codec ${videoTrack.codec_id}`);
-            alert(`Sorry, only H.264 and HEVC (H.265) video tracks are supported!`);
-            throw new Error("Unsupported video codec.");
-        }
-
-        if (!isMseTypeSupported(`video/mp4; codecs="${videoTrack.codec_string}"`)) {
-            const error = new Error(`This browser/device cannot play ${videoTrack.codec_string} video (${videoTrack.width}x${videoTrack.height}). Try a compatible H.264 file; this player does not convert video.`);
-            // Keep probe details available to the UI after feed() cleans up.
-            error.videoTrack = videoTrack;
-            throw error;
-        }
-
-        this.audioTracks = this.mkvHeader.tracks.filter(t => t.track_type === "audio");
-        const { track: audioTrack, canPlayNatively } = await this._selectInitialAudioTrack(videoTrack);
-
-        if (this.mkvHeader.cues_position) {
-            const pos = this.segmentPayloadStart + Number(this.mkvHeader.cues_position);
-
-            // 1. Fetch just the first 12 bytes of the Cues element to read its size header
-            const headerBytes = await this.sourceInput.read(pos, pos + 12, null);
-
-            // 2. Verify it's actually the Cues ID (0x1C53BB6B)
-            let totalCuesSize = 0;
-            if (headerBytes.length >= 5 && headerBytes[0] === 0x1C && headerBytes[1] === 0x53 &&
-                headerBytes[2] === 0xBB && headerBytes[3] === 0x6B) {
-
-                // 3. Calculate the exact payload size using your existing VINT reader
-                const vint = readVintJS(headerBytes, 4, headerBytes.length);
-                if (vint) {
-                    totalCuesSize = 4 + vint.length + vint.value;
-                }
+                wasm._free_string(cJsonPtr);
+                wasm._free_memory(cPtr, cuesData.length);
             }
 
-            // 4. Fetch the exact size, with a 5MB fallback just in case the file is corrupted
-            const endPos = totalCuesSize > 0
-                ? pos + totalCuesSize
-                : Math.min(pos + (5 * 1024 * 1024), this.sourceInput.size);
+            const audioId = audioTrack ? BigInt(audioTrack.track_number) : 0n;
+            this.demuxer = new Demuxer(
+                BigInt(videoTrack.track_number), audioId,
+                videoTrack.width, videoTrack.height,
+                this.mkvHeader.duration * 1000, videoTrack.codec_id
+            );
 
-            const cuesData = await this.sourceInput.read(pos, endPos, null);
+            // Find all text tracks that are SRT
+            console.log("🕵️ Raw MKV Tracks from Rust:", this.mkvHeader.tracks);
 
-            const cPtr = wasm._alloc_memory(cuesData.length);
-            new Uint8Array(getWasmMemory(), cPtr, cuesData.length).set(cuesData);
+            // 1. Expand the filter to catch SRT, ASS, and SSA
+            const supportedSubCodecs = ["S_TEXT/UTF8", "S_TEXT/ASS", "S_TEXT/SSA"];
 
-            let cJsonPtr = wasm._parse_cues_json(cPtr, cuesData.length);
-            this.cueMap = JSON.parse(wasm.UTF8ToString(cJsonPtr));
-            const scale = (this.mkvHeader.timestamp_scale || 1000000) / 1000000;
-            for (const cue of this.cueMap) cue.time *= scale;
-            this.cueMap.sort((a, b) => a.time - b.time);
+            this.subtitleTracks = this.mkvHeader.tracks.filter(t =>
+                t.track_type === "subtitle" && supportedSubCodecs.includes(t.codec_id)
+            );
 
-            wasm._free_string(cJsonPtr);
-            wasm._free_memory(cPtr, cuesData.length);
-        }
+            wasm._demuxer_clear_subtitle_tracks(this.demuxer.ptr);
+            this.subtitleTracks.forEach(track => {
+                wasm._demuxer_add_subtitle_track(this.demuxer.ptr, BigInt(track.track_number));
+                console.log(`✅ Subtitle Track #${track.track_number} (${track.codec_id}) sent to Rust parser.`);
+            });
 
-        const audioId = audioTrack ? BigInt(audioTrack.track_number) : 0n;
-        this.demuxer = new Demuxer(
-            BigInt(videoTrack.track_number), audioId,
-            videoTrack.width, videoTrack.height,
-            this.mkvHeader.duration * 1000, videoTrack.codec_id
-        );
+            if (videoTrack && audioTrack) {
+                await this._configureAudioPipeline(videoTrack, audioTrack, canPlayNatively);
+            }
 
-        // Find all text tracks that are SRT
-        console.log("🕵️ Raw MKV Tracks from Rust:", this.mkvHeader.tracks);
+            this.videoTrack = videoTrack;
+            this.audioTrack = audioTrack;
 
-        // 1. Expand the filter to catch SRT, ASS, and SSA
-        const supportedSubCodecs = ["S_TEXT/UTF8", "S_TEXT/ASS", "S_TEXT/SSA"];
-
-        this.subtitleTracks = this.mkvHeader.tracks.filter(t =>
-            t.track_type === "subtitle" && supportedSubCodecs.includes(t.codec_id)
-        );
-
-        wasm._demuxer_clear_subtitle_tracks(this.demuxer.ptr);
-        this.subtitleTracks.forEach(track => {
-            wasm._demuxer_add_subtitle_track(this.demuxer.ptr, BigInt(track.track_number));
-            console.log(`✅ Subtitle Track #${track.track_number} (${track.codec_id}) sent to Rust parser.`);
-        });
-
-        if (videoTrack && audioTrack) {
-            await this._configureAudioPipeline(videoTrack, audioTrack, canPlayNatively);
-        }
-
-        this.videoTrack = videoTrack;
-        this.audioTrack = audioTrack;
-
-        this.mediaSource = new MSE();
-        this._sourceOpenHandler = () => this._onSourceOpen();
-        this.mediaSource.addEventListener('sourceopen', this._sourceOpenHandler);
+            this.mediaSource = new MSE();
+            this._sourceOpenHandler = () => this._onSourceOpen();
+            this.mediaSource.addEventListener('sourceopen', this._sourceOpenHandler);
         } finally { if (ptr) wasm._free_memory(ptr, capacity); }
     }
 
@@ -1289,7 +1295,7 @@ class CoreEngine {
                 video.addEventListener('loadedmetadata', this._audioResumeHandler, { once: true });
             }
             video.src = this._objectURL;
-            if (resumePlayback) video.play().catch(() => {});
+            if (resumePlayback) video.play().catch(() => { });
         } finally {
             if (video && !this._destroying) video.onerror = () => this._onPlaybackError();
             this._retryingAudio = false;
@@ -1582,10 +1588,12 @@ class CoreEngine {
         }
         const dts = BigInt(wasm._demuxer_get_last_audio_dts(this.demuxer.ptr));
         // Without a transfer list AudioData snapshots the supplied samples.
-        const data = new AudioData({ format: 'f32-planar', sampleRate,
+        const data = new AudioData({
+            format: 'f32-planar', sampleRate,
             numberOfChannels: channels, numberOfFrames: samples,
             timestamp: Number(dts * 1000000n / BigInt(sampleRate)),
-            data: this._pcmBuffer.subarray(0, total) });
+            data: this._pcmBuffer.subarray(0, total)
+        });
         this._audioPcmEndDts = Math.max(this._audioPcmEndDts ?? 0, Number(dts) + samples);
         try { encoder.encode(data); this.audioFramesIn++; }
         finally { data.close(); }
@@ -1630,7 +1638,7 @@ class CoreEngine {
             if (id === this.currentStreamId) {
                 const aligned = this._alignStartupPosition();
                 if (this.video?.paused && (aligned || this.video.currentTime === 0))
-                    this.video.play().catch(() => {});
+                    this.video.play().catch(() => { });
             }
         }
     }
@@ -1729,7 +1737,7 @@ class CoreEngine {
             throw error;
         } finally { this.isSeeking = false; }
         this._streamLoop();
-        if (resume) this.video.play().catch(() => {});
+        if (resume) this.video.play().catch(() => { });
     }
 
     // Inside CoreEngine
@@ -1753,6 +1761,45 @@ class CoreEngine {
     getActiveSubtitleCues() {
         const track = this.textTracks?.[this.selectedSubtitleTrack]?.htmlTrack;
         return Array.from(track?.activeCues || [], cue => cue.text);
+    }
+
+    // For aligning external subtitle tracks with embedded ones
+    getReferenceSubtitleCues() {
+        if (!this.subtitleTracks?.length || !this.textTracks) {
+            return { cues: [], bufferedEnd: 0 };
+        }
+
+        // Prefer full dialogue tracks over signs/songs/forced tracks, then pick the track with the most buffered cues
+        const isSignsOrForced = (track) => /\b(signs?|songs?|forced|karaoke)\b/i.test(track.name || '');
+        const candidates = [...this.subtitleTracks]
+            .map(track => ({
+                htmlTrack: this.textTracks[track.track_number]?.htmlTrack,
+                signs: isSignsOrForced(track)
+            }))
+            .filter(item => item.htmlTrack?.cues?.length > 0)
+            .sort((a, b) => {
+                if (a.signs !== b.signs) return a.signs ? 1 : -1;
+                return b.htmlTrack.cues.length - a.htmlTrack.cues.length;
+            });
+
+        const best = candidates[0]?.htmlTrack;
+        if (!best) return { cues: [], bufferedEnd: 0 };
+
+        const cues = [];
+        let maxCueEnd = 0;
+        for (let i = 0; i < best.cues.length; i++) {
+            const cue = best.cues[i];
+            // Skip empty cues left behind after cleanSubtitleText strips ASS vector drawings
+            if (!cue.text || !cue.text.trim()) continue;
+            cues.push({ start: cue.startTime, end: cue.endTime });
+            if (cue.endTime > maxCueEnd) maxCueEnd = cue.endTime;
+        }
+
+        const ranges = this.sourceBuffer?.buffered;
+        const mediaBufferedEnd = ranges?.length ? ranges.end(ranges.length - 1) : 0;
+        const bufferedEnd = Math.max(mediaBufferedEnd, maxCueEnd, this.video?.currentTime || 0);
+
+        return { cues, bufferedEnd };
     }
 
     _waitForBuffer(buffer, action) {
@@ -1786,7 +1833,7 @@ class CoreEngine {
             if (id !== this.currentStreamId || buffer !== this.sourceBuffer) return;
             await this._waitForBuffer(buffer, () => action(buffer));
         });
-        this._bufferQueue = task.catch(() => {});
+        this._bufferQueue = task.catch(() => { });
         return task;
     }
 
@@ -2065,6 +2112,7 @@ export class MKVPlayer {
     getSubtitleTracks() { return this.engine ? this.engine.subtitleTracks : []; }
     setSubtitleTrack(trackNumber) { if (this.engine) this.engine.switchSubtitleTrack(trackNumber); }
     getActiveSubtitleCues() { return this.engine?.getActiveSubtitleCues() || []; }
+    getReferenceSubtitleCues() { return this.engine?.getReferenceSubtitleCues() || { cues: [], bufferedEnd: 0 }; }
 
 
     async destroy() {
@@ -2097,8 +2145,10 @@ export class MKVPlayer {
         if (!window.showSaveFilePicker) throw new Error('This browser does not support direct-to-disk saving.');
         let handle;
         try {
-            handle = await window.showSaveFilePicker({ suggestedName: customName,
-                types: [{ description: 'MP4 Video', accept: { 'video/mp4': ['.mp4'] } }] });
+            handle = await window.showSaveFilePicker({
+                suggestedName: customName,
+                types: [{ description: 'MP4 Video', accept: { 'video/mp4': ['.mp4'] } }]
+            });
         } catch (error) { if (error.name === 'AbortError') return; throw error; }
         engine.isSeeking = true;
         try {
@@ -2115,7 +2165,7 @@ export class MKVPlayer {
                 if (percent >= 100) this._finishRecording(onStateChange).catch(error => console.error('Recording failed:', error));
             };
         } catch (error) {
-            if (engine.diskStream) await engine.diskStream.abort().catch(() => {});
+            if (engine.diskStream) await engine.diskStream.abort().catch(() => { });
             engine.diskStream = null;
             throw error;
         } finally { engine.isSeeking = false; }
@@ -2139,7 +2189,7 @@ export class MKVPlayer {
                 if (mfra.length) await engine.diskStream.write(mfra);
                 await engine.diskStream.close();
             } catch (error) {
-                await engine.diskStream?.abort().catch(() => {});
+                await engine.diskStream?.abort().catch(() => { });
                 throw error;
             } finally {
                 engine.diskStream = null;

@@ -112,7 +112,7 @@ async function fetchAddonSubtitles(addon, target, extra) {
             id: `${addon.id}:${sub.id || idx}`,
             url: sub.url,
             lang: sub.lang || 'und',
-            label: `${formatLanguage(sub.lang)} — ${addon.name}`,
+            label: `${formatLanguage(sub.lang)} - ${addon.name}`,
             addonName: addon.name
         }));
 }
