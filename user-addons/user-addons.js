@@ -1,29 +1,8 @@
-import { showToast, smartFetch, appState } from '../services/config.js';
+import { showToast, smartFetch } from '../services/config.js';
 import { getCurrentUserSettings, getStorage, saveAddons } from '../user-data/user-settings.js';
 
 // 1. In-Memory State: The single source of truth for the UI while the app is running
 let cachedAddons = [];
-
-function hasResource(resources, name) {
-    return Array.isArray(resources) && resources.some(r => r === name || r?.name === name);
-}
-
-function formatAddonRecord(manifest, url, capabilities) {
-    return {
-        id: manifest.id,
-        name: manifest.name,
-        url,
-        catalogs: manifest.catalogs || [],
-        resources: manifest.resources || [],
-        version: manifest.version,
-        logo: manifest.logo || null,
-        description: manifest.description || null,
-        configurable: manifest.behaviorHints?.configurable || false,
-        types: manifest.types || [],
-        idPrefixes: getStreamIdPrefixes(manifest),
-        capabilities
-    };
-}
 
 export async function initAddonManager() {
     const settings = getCurrentUserSettings();
@@ -74,17 +53,49 @@ export async function initAddonManager() {
     cachedAddons = storedData;
     storage.setItem("full_addon_data", JSON.stringify(cachedAddons));
 
+    renderInstalledAddons(cachedAddons);
     return cachedAddons;
 }
 
-export async function initCustomAddons() {
-    const fullAddonData = await initAddonManager();
-    renderInstalledAddons(fullAddonData);
+// GLOBAL ADDON GETTER
+export function getAddonCategory() {
+    const addonCategories = {};
+
+    cachedAddons.forEach(addon => {
+        if (!addon.capabilities) return;
+
+        Object.entries(addon.capabilities).forEach(([capability, isEnabled]) => {
+            if (isEnabled) {
+                if (!addonCategories[capability]) {
+                    addonCategories[capability] = [];
+                }
+                addonCategories[capability].push(addon);
+            }
+        });
+    });
+
+    return addonCategories;
 }
 
-// Simple Getter for the rest of your app to use without touching localStorage
-export function getAllAddons() {
-    return cachedAddons;
+function hasResource(resources, name) {
+    return Array.isArray(resources) && resources.some(r => r === name || r?.name === name);
+}
+
+function formatAddonRecord(manifest, url, capabilities) {
+    return {
+        id: manifest.id,
+        name: manifest.name,
+        url,
+        catalogs: manifest.catalogs || [],
+        resources: manifest.resources || [],
+        version: manifest.version,
+        logo: manifest.logo || null,
+        description: manifest.description || null,
+        configurable: manifest.behaviorHints?.configurable || false,
+        types: manifest.types || [],
+        idPrefixes: getStreamIdPrefixes(manifest),
+        capabilities
+    };
 }
 
 async function formatTMDBAddon() {
@@ -181,9 +192,9 @@ export async function submitNewAddon() {
         } else {
             showToast(`Success! ${result.addon.name} was added.`, "success");
         }
+        renderInstalledAddons(cachedAddons);
 
         inputField.value = '';
-        renderInstalledAddons(getAllAddons());
     } else {
         showToast(`Error: ${result.error}`, "error");
     }
@@ -389,7 +400,7 @@ async function removeAddon(addonUrl) {
     const result = await uninstallAddon(addonUrl);
 
     if (result.success) {
-        renderInstalledAddons(getAllAddons());
+        renderInstalledAddons(cachedAddons);
         showToast("Add-on uninstalled.", "success");
     } else {
         showToast(result.error || "Failed to uninstall add-on.", "error");

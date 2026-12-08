@@ -1,12 +1,10 @@
 import { filterAndSortStreams } from './scraper-renderer.js';
-import { getAllAddons } from './user-addons.js';
+import { getAddonCategory } from './user-addons.js';
 import { smartFetch } from '../services/config.js';
 
 //#region Fetch Streams
 export function getScrapingProviders() {
-    const userAddons = getAllAddons();
-
-    return userAddons.filter(addon => addon.capabilities && addon.capabilities.streams === true);
+    return getAddonCategory().streams;
 }
 
 // Notify the caller as each add-on finishes; the final result keeps provider order.

@@ -6,6 +6,7 @@ import { getCurrentUserSettings } from "../user-data/user-settings";
 export async function getPlayableSource(episode) {
     if (!episode) return null;
 
+    console.log(episode);
     const key = getCurrentUserSettings().user_preferences.torboxApiKey;
 
     const hash = episode.hash;

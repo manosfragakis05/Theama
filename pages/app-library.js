@@ -11,8 +11,6 @@ import { createLibraryCard } from './library-renderer.js';
 import { openPicker } from '../metadata/picker.js';
 import { getTorrentObjectFromHash } from '../utils/streams.js';
 import { emitStremioLibraryEvent } from '../user-addons/stremio-events.js';
-import { getAllAddons } from '../user-addons/user-addons.js';
-
 
 //#region Manage Library
 export async function addToGlobalMedia(mediaData) {
@@ -175,7 +173,7 @@ async function removeFromAppLibrary(mediaIds, { message = 'Remove this media fro
             const episodeUrls = readEpisodeUrls(userId);
             for (const mediaId of mediaIds) delete episodeUrls[mediaId];
             localStorage.setItem(`library_episode_urls_${userId}`, JSON.stringify(episodeUrls));
-            emitStremioLibraryEvent(getAllAddons(), mediaIds[0], 'libraryRemove');
+            emitStremioLibraryEvent(mediaIds[0], 'libraryRemove');
         } catch (error) {
             console.warn('Could not clear local library URLs:', error);
         }
@@ -340,7 +338,7 @@ export function renderAppLibrary(items) {
 
             // Normal click
             try {
-                let libraryData = [];
+                let libraryData = {};
 
                 libraryData.type = media.media_type;
                 libraryData.id = media.id || mediaIds[0];

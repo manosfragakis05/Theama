@@ -1,4 +1,8 @@
-import { getAllAddons } from './user-addons.js';
+import { getAddonCategory } from './user-addons.js';
+
+export function getTrackingProviders() {
+    return getAddonCategory().player && getAddonCategory().library;
+}
 
 /**
  * Normalize your app's `media` object into Stremio { type, metaId, videoId }.
@@ -56,29 +60,6 @@ export function resolveStremioTarget(media) {
     return { type, metaId: baseMetaId, videoId };
 }
 
-function getMatchingTrackingAddons(resourceName, type, id) {
-    return getAllAddons().filter((addon) => {
-        if (!addon?.url || !addon.capabilities?.[resourceName]) return false;
-
-        const resources = Array.isArray(addon.resources) ? addon.resources : [];
-        const resourceEntry = resources.find(r =>
-            typeof r === 'string' ? r === resourceName : r?.name === resourceName
-        );
-
-        const supportedTypes = (typeof resourceEntry === 'object' && resourceEntry.types) || addon.types;
-        if (Array.isArray(supportedTypes) && supportedTypes.length > 0 && !supportedTypes.includes(type)) {
-            return false;
-        }
-
-        const prefixes = (typeof resourceEntry === 'object' && resourceEntry.idPrefixes) || addon.idPrefixes;
-        if (Array.isArray(prefixes) && prefixes.length > 0) {
-            if (!prefixes.some(prefix => id.startsWith(prefix))) return false;
-        }
-
-        return true;
-    });
-}
-
 function getAddonBaseUrl(manifestUrl) {
     return manifestUrl.replace(/\/manifest\.json.*$/, '').replace(/\/+$/, '');
 }
@@ -95,7 +76,7 @@ export function emitStremioPlayerEvent(media, action, currentTimeSec, durationSe
     const duration = Math.max(0, Math.floor(durationSec * 1000));
     const extra = `action=${encodeURIComponent(action)}&currentTime=${currentTime}&duration=${duration}`;
 
-    const addons = getMatchingTrackingAddons('player', target.type, target.videoId);
+    const addons = getTrackingProviders();
     for (const addon of addons) {
         const baseUrl = getAddonBaseUrl(addon.url);
         const url = `${baseUrl}/player/${target.type}/${encodeStremioId(target.videoId)}/${extra}.json`;
@@ -108,10 +89,9 @@ export function emitStremioPlayerEvent(media, action, currentTimeSec, durationSe
  */
 export function emitStremioLibraryEvent(media, action, episodeVideoIds = null) {
     const target = resolveStremioTarget(media);
-    console.log(target);
     if (!target) return;
 
-    const addons = getMatchingTrackingAddons('library', target.type, target.metaId);
+    const addons = getTrackingProviders();
     if (!addons.length) return;
 
     const batches = Array.isArray(episodeVideoIds) && episodeVideoIds.length > 0

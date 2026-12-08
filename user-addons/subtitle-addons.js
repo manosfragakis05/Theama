@@ -1,5 +1,5 @@
-import { getAllAddons } from './user-addons.js';
-import { resolveStremioTarget, encodeStremioId } from './stremio-events.js';
+import { getAddonCategory } from './user-addons.js';
+import { resolveStremioTarget, encodeStremioId, getTrackingProviders } from './stremio-events.js';
 import { smartFetch } from '../services/config.js';
 
 const LANG_NAMES = {
@@ -24,27 +24,8 @@ function formatLanguage(code) {
     return LANG_NAMES[normalized] || code.toUpperCase();
 }
 
-function getMatchingSubtitleAddons(type, id) {
-    return getAllAddons().filter((addon) => {
-        if (!addon?.url || !addon.capabilities?.subtitles) return false;
-
-        const resources = Array.isArray(addon.resources) ? addon.resources : [];
-        const subResource = resources.find(r =>
-            typeof r === 'string' ? r === 'subtitles' : r?.name === 'subtitles'
-        );
-
-        const supportedTypes = (typeof subResource === 'object' && subResource.types) || addon.types;
-        if (Array.isArray(supportedTypes) && supportedTypes.length > 0 && !supportedTypes.includes(type)) {
-            return false;
-        }
-
-        const prefixes = (typeof subResource === 'object' && subResource.idPrefixes) || addon.idPrefixes;
-        if (Array.isArray(prefixes) && prefixes.length > 0) {
-            if (!prefixes.some(prefix => id.startsWith(prefix))) return false;
-        }
-
-        return true;
-    });
+export function getSubtitleProviders() {
+    return getAddonCategory().subtitles;
 }
 
 const HASH_CHUNK_BYTES = 65536; // 64 KB
@@ -140,7 +121,7 @@ export async function fetchAddonSubtitles(media, streamSource = null) {
     const addonTargets = [];
     const seenAddons = new Set();
     for (const target of targets) {
-        for (const addon of getMatchingSubtitleAddons(target.type, target.videoId)) {
+        for (const addon of getSubtitleProviders()) {
             if (seenAddons.has(addon.url)) continue;
             seenAddons.add(addon.url);
             addonTargets.push({ addon, target });

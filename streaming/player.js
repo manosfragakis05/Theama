@@ -109,8 +109,10 @@ const langMap = {
 
 //#region Player
 export async function startPlayer(url, name, localFileObject = null, media = null, playback = null) {
-    if (playback && !playback.isCurrent()) return;
     stopPlayback({ notify: !playback });
+    console.log(media);
+    return;
+    if (playback && !playback.isCurrent()) return;
     queuePlayback = playback;
     
     console.log(media);
@@ -475,19 +477,19 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
         const embeddedSubTracks = player ? player.getSubtitleTracks() : [];
 
         // 1. Stream-bundled subtitles (exact match from stream.subtitles)
-        const streamSubTracks = (media?.streamSubtitles || [])
-            .filter(sub => sub?.url)
-            .map((sub, idx) => ({
-                id: `stream:${sub.id || idx}`,
-                url: sub.url,
-                label: `${langMap[sub.lang?.toLowerCase()] || sub.lang || 'Unknown'} [Stream]`
-            }));
+        //const streamSubTracks = (media?.streamSubtitles || [])
+        //    .filter(sub => sub?.url)
+        //    .map((sub, idx) => ({
+        //        id: `stream:${sub.id || idx}`,
+        //        url: sub.url,
+        //        label: `${langMap[sub.lang?.toLowerCase()] || sub.lang || 'Unknown'} [Stream]`
+        //    }));
 
         if (art !== playerArt || generation !== playbackGeneration) return;
 
         // Fetch external addon subtitles in parallel
         const addonSubTracks = media ? await fetchAddonSubtitles(media, localFileObject || url) : [];
-        const externalSubTracks = [...streamSubTracks, ...addonSubTracks];
+        const externalSubTracks = [...addonSubTracks];
 
         if (art !== playerArt || generation !== playbackGeneration) return;
 

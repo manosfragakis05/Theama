@@ -9,7 +9,7 @@ import {
     initGlobalClickListener,
     rearmObservers
 } from "./catalog-renderer";
-import { getAllAddons } from "./user-addons";
+import { getAddonCategory } from "./user-addons";
 
 // APP BOOTER
 function handleTypeChange(e) {
@@ -187,13 +187,7 @@ export async function searchTMDB(query) {
 
 //#region Custom Metadata
 export function getCatalogProviders() {
-    let userAddons = [];
-    try {
-        userAddons = getAllAddons();
-    } catch (err) {
-        console.error("Corrupted user_addons in localStorage:", err);
-    }
-    return userAddons.filter(addon => addon.capabilities && addon.capabilities.catalogs === true && addon.catalogs.length > 0);
+    return getAddonCategory().catalogs;
 }
 
 // Initialise all addons
@@ -203,9 +197,12 @@ export function initCustomCatalogsState() {
     for (const type in addonState) delete addonState[type];
 
     const addons = getCatalogProviders();
+    console.log(addons);
 
     // Iterate every addon
     for (const addon of addons) {
+        if(addon.id === "local.default.addon") continue;
+        console.log(addon);
         const baseUrl = addon.url.replace(/\/manifest\.json$/, '');
         const addonKey = baseUrl.replace(/[^a-zA-Z0-9]/g, '-');
 
@@ -451,7 +448,7 @@ function canProvideMeta(addon, type, id) {
 }
 
 export async function fetchFirstValidMeta(mediaObject) {
-    const allAddons = getAllAddons();
+    const allAddons = getCatalogProviders();
     const candidates = allAddons.filter(addon => canProvideMeta(addon, mediaObject.type, mediaObject.id));
     if (candidates.length === 0) return null;
 

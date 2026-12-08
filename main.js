@@ -33,7 +33,7 @@ import { initializeQueueRenderer } from './streaming/playlist-renderer.js';
 import { updatePublicProfile, fetchPublicProfile, fetchFriendsList, handleFollowToggle } from './user-data/network.js';
 import { initializeSettings } from './user-data/user-settings.js';
 
-import { initCustomAddons, submitNewAddon } from './user-addons/user-addons.js';
+import { initAddonManager, submitNewAddon } from './user-addons/user-addons.js';
 
 import { initGlobalDrag, closeGridView } from './user-addons/catalog-renderer.js';
 
@@ -322,7 +322,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 await loadAppLibrary();
             }
             if (appBooted) {
-                await initCustomAddons();
+                await initAddonManager();
                 await authenticateTorboxUser();
             }
         }).catch(error => console.error('Auth update failed:', error));
@@ -349,7 +349,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             await authenticateTorboxUser();
 
-            await initCustomAddons();
+            await initAddonManager();
             appBooted = true;
 
             clearTimeout(failsafeTimer);

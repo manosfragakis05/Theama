@@ -3,7 +3,6 @@ import { getStorage } from '../user-data/user-settings.js';
 const STORAGE_KEY_QUEUE = 'active_queue';
 const copy = value => JSON.parse(JSON.stringify(value));
 const hasId = value => ['string', 'number'].includes(typeof value) && String(value).trim() !== '';
-const hasUrl = item => typeof item.sourceUrl === 'string' && item.sourceUrl.trim() !== '';
 
 function emptyQueue() {
     return { version: 3, entries: [], currentUid: null, nextIndex: 0, isShuffled: false, playbackStatus: 'idle', error: null };
@@ -11,12 +10,8 @@ function emptyQueue() {
 
 function createQueueItem(data, uid = crypto.randomUUID()) {
     if (!data || typeof data !== 'object') throw new Error('An episode is required.');
-    const sourceType = data.sourceType || (hasUrl(data) ? 'url' : 'torrent');
-    const valid = sourceType === 'url' ? hasUrl(data)
-        : sourceType === 'addon' ? Boolean(hasUrl(data) || data.hash || data.sourceHashes?.length)
-            && Boolean(data.id || data.imdbId || data.tmdbId)
-            : hasId(data.fid) && (Boolean(data.hash) || hasId(data.tid));
-    if (!valid) throw new Error('This episode is missing its playback source.');
+    const sourceType = data.sourceType;
+
     const item = copy(data);
     delete item.completionCounted;
     return {
