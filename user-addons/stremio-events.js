@@ -42,8 +42,8 @@ export function resolveStremioTarget(media) {
 
     let videoId = baseMetaId;
     if (type === 'series') {
-        const season = media.seasonNumber ?? media.activeSeason;
-        const episode = media.watchEpisodeNumber ?? media.episodeNumber ?? media.activeEpisode;
+        const season = media.seasonNumber ?? media?.activeSeason;
+        const episode = media.episodeNumber ?? media?.activeEpisode;
 
         if (isKitsu) {
             // Kitsu format is always kitsu:{id}:{episode} (no season segment)

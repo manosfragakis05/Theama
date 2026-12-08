@@ -1,4 +1,4 @@
-import { MKVPlayer, detectContainer } from '../engine/mkv_lib.js';
+import { MKVPlayer, probeStreamInfo } from '../engine/mkv_lib.js';
 import { appState, smartFetch, showToast, showToastWithButton } from '../services/config.js';
 import { getCurrentUserSettings } from '../user-data/user-settings.js';
 
@@ -18,7 +18,7 @@ import {
 import { selectFirstSource } from '../utils/auto-stream.js';
 import { showStreamPicker, submitStreamSource } from '../user-addons/scraper-renderer.js';
 import { loadAllAddonsParallel } from '../user-addons/scrapers.js';
-import { fetchAddonSubtitles, loadSubtitleCues } from '../user-addons/subtitle-addons.js';
+import { loadAllSubtitleAddons, loadSubtitleCues } from '../user-addons/subtitle-addons.js';
 
 const STORAGE_KEY = 'theama:subtitle-preset';
 
@@ -110,12 +110,9 @@ const langMap = {
 //#region Player
 export async function startPlayer(url, name, localFileObject = null, media = null, playback = null) {
     stopPlayback({ notify: !playback });
-    console.log(media);
-    return;
     if (playback && !playback.isCurrent()) return;
     queuePlayback = playback;
-    
-    console.log(media);
+
     media = media ? { ...media, completionCounted: false } : null;
     const generation = playbackGeneration;
     const isCurrentPlayback = () => generation === playbackGeneration && (!playback || playback.isCurrent());
@@ -175,9 +172,12 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
         } catch { }
     }
 
+    // Fetch container and size
+    const videoInfo = await probeStreamInfo(url);
+
     // Detect the final URL for remote streams, including addon playback URLs.
     if (!container) {
-        container = await detectContainer(url);
+        container = videoInfo.container;
     }
 
     const isMkv = ['mkv', 'video/matroska', 'matroska', 'video/x-matroska'].includes(container);
@@ -487,8 +487,22 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
 
         if (art !== playerArt || generation !== playbackGeneration) return;
 
+        console.log(videoInfo);
+        console.log(media);
         // Fetch external addon subtitles in parallel
-        const addonSubTracks = media ? await fetchAddonSubtitles(media, localFileObject || url) : [];
+        const subtitleFormat = {
+            id: media.id,
+            imdbId: media.imdbId,
+            mediaType: media.mediaType,
+            episodeNumber: media.episodeNumber,
+            watchEpisodeNumber: media.watchEpisodeNumber,
+            seasonNumber: media.seasonNumber,
+            videoHash: videoInfo?.videoHash,
+            videoSize: videoInfo?.size,
+            fileName: videoInfo?.fileName || media.fileName,
+        };
+
+        const addonSubTracks = media ? await loadAllSubtitleAddons(subtitleFormat) : [];
         const externalSubTracks = [...addonSubTracks];
 
         if (art !== playerArt || generation !== playbackGeneration) return;

@@ -1,6 +1,6 @@
-import { getAddonCategory } from './user-addons.js';
-import { resolveStremioTarget, encodeStremioId, getTrackingProviders } from './stremio-events.js';
+import { resolveStremioTarget, encodeStremioId } from './stremio-events.js';
 import { smartFetch } from '../services/config.js';
+import { getAddonCategory } from './user-addons.js';
 
 const LANG_NAMES = {
     eng: 'English', en: 'English', spa: 'Spanish', es: 'Spanish',
@@ -18,95 +18,54 @@ const LANG_NAMES = {
     bul: 'Bulgarian', bg: 'Bulgarian', hrv: 'Croatian', hr: 'Croatian', srp: 'Serbian', sr: 'Serbian'
 };
 
+export function getSubtitleProviders() {
+    return getAddonCategory().subtitles;
+}
+
 function formatLanguage(code) {
     if (!code) return 'Unknown';
     const normalized = String(code).toLowerCase().trim();
     return LANG_NAMES[normalized] || code.toUpperCase();
 }
 
-export function getSubtitleProviders() {
-    return getAddonCategory().subtitles;
-}
-
-const HASH_CHUNK_BYTES = 65536; // 64 KB
-
-function sumUint64LE(buffer) {
-    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
-    let sum = 0n;
-    for (let offset = 0; offset + 8 <= view.byteLength; offset += 8) {
-        sum = BigInt.asUintN(64, sum + view.getBigUint64(offset, true));
-    }
-    return sum;
-}
-
-async function computeOpenSubtitlesParams(source) {
-    try {
-        if (source instanceof File) {
-            if (source.size < HASH_CHUNK_BYTES) return null;
-            const head = new Uint8Array(await source.slice(0, HASH_CHUNK_BYTES).arrayBuffer());
-            const tail = new Uint8Array(await source.slice(source.size - HASH_CHUNK_BYTES).arrayBuffer());
-            const hash = BigInt.asUintN(64, BigInt(source.size) + sumUint64LE(head) + sumUint64LE(tail))
-                .toString(16)
-                .padStart(16, '0');
-            return { videoHash: hash, videoSize: source.size };
-        }
-
-        if (typeof source === 'string' && !source.startsWith('blob:')) {
-            const headRes = await fetch(source, {
-                headers: { Range: `bytes=0-${HASH_CHUNK_BYTES - 1}` },
-                referrerPolicy: 'no-referrer',
-                signal: AbortSignal.timeout(5000)
-            });
-            const contentRange = headRes.headers.get('content-range') || '';
-            const totalSize = Number(contentRange.split('/')[1]);
-            if (!Number.isFinite(totalSize) || totalSize < HASH_CHUNK_BYTES) return null;
-
-            const head = new Uint8Array(await headRes.arrayBuffer());
-            const tailRes = await fetch(source, {
-                headers: { Range: `bytes=${totalSize - HASH_CHUNK_BYTES}-${totalSize - 1}` },
-                referrerPolicy: 'no-referrer',
-                signal: AbortSignal.timeout(5000)
-            });
-            if (!tailRes.ok) return null;
-
-            const tail = new Uint8Array(await tailRes.arrayBuffer());
-            const hash = BigInt.asUintN(64, BigInt(totalSize) + sumUint64LE(head) + sumUint64LE(tail))
-                .toString(16)
-                .padStart(16, '0');
-            return { videoHash: hash, videoSize: totalSize };
-        }
-    } catch {
-        return null;
-    }
-    return null;
-}
-
-function buildExtraParams(media, computed = null) {
-    const hints = media?.behaviorHints || {};
+function buildExtraParams(media) {
     const params = [];
 
-    // Accept only a 16-char hex OpenSubtitles hash (ignore 40-char torrent SHA-1 hashes)
-    const rawHash = hints.videoHash || media?.videoHash || computed?.videoHash || '';
-    const videoHash = /^[a-f0-9]{16}$/i.test(String(rawHash).trim())
-        ? String(rawHash).trim().toLowerCase()
-        : null;
-
-    // Accept only integer byte counts (ignore formatted strings like "1.78 GB")
-    const rawSize = hints.videoSize ?? media?.videoSize ?? computed?.videoSize ?? media?.size;
-    const videoSize = Number.isInteger(Number(rawSize)) && Number(rawSize) > 0
-        ? Number(rawSize)
-        : null;
-
-    const filename = hints.filename || media?.filename || media?.fileName || null;
-
-    if (videoHash) params.push(`videoHash=${encodeURIComponent(videoHash)}`);
-    if (videoSize) params.push(`videoSize=${videoSize}`);
-    if (filename) params.push(`filename=${encodeURIComponent(filename)}`);
+    if (/^[a-f0-9]{16}$/i.test(String(media?.videoHash || '').trim())) {
+        params.push(`videoHash=${encodeURIComponent(media.videoHash.trim().toLowerCase())}`);
+    }
+    if (Number.isInteger(Number(media?.videoSize)) && Number(media.videoSize) > 0) {
+        params.push(`videoSize=${Number(media.videoSize)}`);
+    }
+    if (media?.fileName) {
+        params.push(`filename=${encodeURIComponent(media.fileName)}`);
+    }
 
     return params.join('&');
 }
 
-export async function fetchAddonSubtitles(media, streamSource = null) {
+function addonSupportsTarget(addon, target) {
+    if (!addon?.url) return false;
+
+    const resources = Array.isArray(addon.resources) ? addon.resources : [];
+    const subResource = resources.find(r =>
+        typeof r === 'string' ? r === 'subtitles' : r?.name === 'subtitles'
+    );
+
+    const types = (typeof subResource === 'object' && subResource.types) || addon.types;
+    if (Array.isArray(types) && types.length > 0 && !types.includes(target.type)) {
+        return false;
+    }
+
+    const prefixes = (typeof subResource === 'object' && subResource.idPrefixes) || addon.idPrefixes;
+    if (Array.isArray(prefixes) && prefixes.length > 0 && !prefixes.some(p => target.videoId.startsWith(p))) {
+        return false;
+    }
+
+    return true;
+}
+
+export async function loadAllSubtitleAddons(media) {
     const primaryTarget = resolveStremioTarget(media);
     const imdbTarget = media?.imdbId && media.id !== media.imdbId
         ? resolveStremioTarget({ ...media, id: media.imdbId })
@@ -117,51 +76,45 @@ export async function fetchAddonSubtitles(media, streamSource = null) {
     );
     if (!targets.length) return [];
 
-    // Pair each installed subtitle addon with the first target prefix it supports
-    const addonTargets = [];
-    const seenAddons = new Set();
-    for (const target of targets) {
-        for (const addon of getSubtitleProviders()) {
-            if (seenAddons.has(addon.url)) continue;
-            seenAddons.add(addon.url);
-            addonTargets.push({ addon, target });
+    const extra = buildExtraParams(media);
+    const subAddons = getSubtitleProviders();
+
+    const results = await Promise.all(subAddons.map(async (addon) => {
+        const target = targets.find(t => addonSupportsTarget(addon, t));
+        if (!target) return [];
+
+        try {
+            return await fetchAddonSubtitles(addon, target, extra);
+        } catch {
+            return [];
         }
-    }
-    if (!addonTargets.length) return [];
+    }));
 
-    const hasValidHintHash = /^[a-f0-9]{16}$/i.test(media?.behaviorHints?.videoHash || media?.videoHash || '');
-    const computed = !hasValidHintHash && streamSource
-        ? await computeOpenSubtitlesParams(streamSource)
-        : null;
+    return results.flat();
+}
 
-    const extra = buildExtraParams(media, computed);
+async function fetchAddonSubtitles(addon, target, extra) {
+    const baseUrl = addon.url.replace(/\/manifest\.json.*$/, '').replace(/\/+$/, '');
+    const encodedId = encodeStremioId(target.videoId);
+    const endpoint = extra
+        ? `${baseUrl}/subtitles/${target.type}/${encodedId}/${extra}.json`
+        : `${baseUrl}/subtitles/${target.type}/${encodedId}.json`;
 
-    const requests = addonTargets.map(async ({ addon, target }) => {
-        const baseUrl = addon.url.replace(/\/manifest\.json.*$/, '').replace(/\/+$/, '');
-        const encodedId = encodeStremioId(target.videoId);
-        const endpoint = extra
-            ? `${baseUrl}/subtitles/${target.type}/${encodedId}/${extra}.json`
-            : `${baseUrl}/subtitles/${target.type}/${encodedId}.json`;
+    const res = await fetch(endpoint, { signal: AbortSignal.timeout(6000) });
+    if (!res.ok) return [];
 
-        const res = await fetch(endpoint, { signal: AbortSignal.timeout(6000) });
-        if (!res.ok) return [];
+    const data = await res.json();
+    const list = Array.isArray(data?.subtitles) ? data.subtitles : [];
 
-        const data = await res.json();
-        const list = Array.isArray(data?.subtitles) ? data.subtitles : [];
-
-        return list
-            .filter(sub => sub?.url)
-            .map((sub, idx) => ({
-                id: `${addon.id}:${sub.id || idx}`,
-                url: sub.url,
-                lang: sub.lang || 'und',
-                label: `${formatLanguage(sub.lang)} — ${addon.name}`,
-                addonName: addon.name
-            }));
-    });
-
-    const settled = await Promise.allSettled(requests);
-    return settled.flatMap(r => (r.status === 'fulfilled' ? r.value : []));
+    return list
+        .filter(sub => sub?.url)
+        .map((sub, idx) => ({
+            id: `${addon.id}:${sub.id || idx}`,
+            url: sub.url,
+            lang: sub.lang || 'und',
+            label: `${formatLanguage(sub.lang)} — ${addon.name}`,
+            addonName: addon.name
+        }));
 }
 
 function parseTimestampToSeconds(raw) {
@@ -174,9 +127,6 @@ function parseTimestampToSeconds(raw) {
     return null;
 }
 
-/**
- * Download an external .srt or .vtt file and parse it into timed cue objects.
- */
 export async function loadSubtitleCues(subtitleUrl) {
     let rawText = '';
 
@@ -193,7 +143,6 @@ export async function loadSubtitleCues(subtitleUrl) {
     const normalized = rawText.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
     const cues = [];
 
-    // Handle ASS/SSA files (common for anime addons)
     if (/^\[Script Info\]/im.test(normalized) || /^Dialogue:/im.test(normalized)) {
         for (const line of normalized.split('\n')) {
             if (!line.startsWith('Dialogue:')) continue;
@@ -219,7 +168,6 @@ export async function loadSubtitleCues(subtitleUrl) {
         return cues;
     }
 
-    // Handle SRT / WebVTT files
     const blocks = normalized.split(/\n\s*\n/);
 
     for (const block of blocks) {

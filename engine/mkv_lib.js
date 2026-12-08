@@ -2,8 +2,55 @@ let wasm = null;
 let wasmLoading = null;
 let liveEngineCount = 0;
 
-//#region Container
-export async function detectContainer(url) {
+//#region Metadata
+const HASH_CHUNK_BYTES = 65536; // 64 KB
+
+function sumUint64LE(buffer) {
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    let sum = 0n;
+    for (let offset = 0; offset + 8 <= view.byteLength; offset += 8) {
+        sum = BigInt.asUintN(64, sum + view.getBigUint64(offset, true));
+    }
+    return sum;
+}
+
+function parseFileNameFromHeadersOrUrl(disposition, finalUrl, rawUrl) {
+    // 1. Content-Disposition (filename*=UTF-8''... or filename="...")
+    const utf8Match = /filename\*\s*=\s*(?:UTF-8'')?([^;]+)/i.exec(disposition)?.[1];
+    const plainMatch = /filename\s*=\s*(?:"([^"]+)"|([^;]+))/i.exec(disposition)?.slice(1).find(Boolean);
+    const headerName = (utf8Match || plainMatch || '').trim().replace(/^["']|["']$/g, '');
+    if (headerName) {
+        try { return decodeURIComponent(headerName); } catch { return headerName; }
+    }
+
+    // 2. Final post-redirect URL path, then original URL path
+    for (const candidate of [finalUrl, rawUrl]) {
+        if (!candidate || candidate.startsWith('blob:')) continue;
+        try {
+            const segment = decodeURIComponent(new URL(candidate).pathname.split('/').pop() || '').trim();
+            // Accept segments with a file extension (avoid generic endpoints like /stream or /download)
+            if (segment && /\.[a-z0-9]{2,5}$/i.test(segment)) {
+                return segment;
+            }
+        } catch { }
+    }
+    return null;
+}
+
+function detectContainerFromBytes(bytes, fileName) {
+    if (!bytes || bytes.length < 12) return null;
+    // EBML magic: Matroska / WebM
+    if (bytes[0] === 0x1A && bytes[1] === 0x45 && bytes[2] === 0xDF && bytes[3] === 0xA3) {
+        return fileName?.toLowerCase().endsWith('.webm') ? 'webm' : 'mkv';
+    }
+    // 'ftyp' at offset 4: MP4 / MOV
+    if (bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70) {
+        return 'mp4';
+    }
+    return null;
+}
+
+export async function probeStreamInfo(url) {
     const mimeTypes = {
         'video/x-matroska': 'mkv', 'video/matroska': 'mkv',
         'application/x-matroska': 'mkv', 'video/webm': 'webm',
@@ -21,35 +68,106 @@ export async function detectContainer(url) {
             ogv: 'ogg', wmv: 'asf' })[extension] || extension || null;
     };
 
-    for (const method of ['HEAD', 'GET']) {
+    let container = null;
+    let size = null;
+    let fileName = null;
+    let videoHash = null;
+    let headChunk = null;
+
+    // 1. Primary probe: ranged GET (gets headers + final URL + first 64 KB in one request)
+    // 2. Fallback: plain GET if server rejects Range (416/400), aborted after headers
+    const attempts = [
+        { headers: { Range: `bytes=0-${HASH_CHUNK_BYTES - 1}` }, isRanged: true },
+        { headers: {}, isRanged: false }
+    ];
+
+    for (const attempt of attempts) {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 3000);
+        const timeoutId = setTimeout(() => controller.abort(), 5000);
         let response;
         try {
             response = await fetch(url, {
-                method, referrerPolicy: 'no-referrer', signal: controller.signal,
+                method: 'GET',
+                headers: attempt.headers,
+                referrerPolicy: 'no-referrer',
+                signal: controller.signal,
             });
             if (!response.ok) continue;
+
             const mime = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
             const disposition = response.headers.get('content-disposition') || '';
-            const filename = /filename\*\s*=\s*(?:UTF-8'')?([^;]+)/i.exec(disposition)?.[1]
-                || /filename\s*=\s*(?:"([^"]+)"|([^;]+))/i.exec(disposition)?.slice(1).find(Boolean);
-            const container = mimeTypes[mime] || fromName(filename?.trim())
-                || fromName(response.url) || fromName(url);
-            if (container) return container;
+            const contentRange = response.headers.get('content-range') || '';
+            const contentLength = Number(response.headers.get('content-length'));
+
+            // Extract exact byte size from Content-Range (206) or Content-Length (200)
+            const rangeTotal = Number(contentRange.split('/')[1]);
+            if (Number.isInteger(rangeTotal) && rangeTotal > 1) {
+                size = rangeTotal;
+            } else if (Number.isInteger(contentLength) && contentLength > 1) {
+                size = contentLength;
+            }
+
+            fileName = parseFileNameFromHeadersOrUrl(disposition, response.url, url);
+            container = mimeTypes[mime] || fromName(fileName) || fromName(response.url) || fromName(url);
+
+            // If server honored 206 Partial Content, read the first 64 KB for magic-byte detection & hash
+            if (attempt.isRanged && response.status === 206 && response.body) {
+                const buf = new Uint8Array(await response.arrayBuffer());
+                headChunk = buf.subarray(0, HASH_CHUNK_BYTES);
+                if (!container) container = detectContainerFromBytes(headChunk, fileName);
+            }
+
+            break;
         } catch (_) {
-            // HEAD can be blocked or unsupported; try GET before giving up.
+            // Try fallback attempt
         } finally {
             clearTimeout(timeoutId);
-            // Abort even if the server ignores cancellation of the GET body.
             controller.abort();
             if (response?.body) await response.body.cancel().catch(() => {});
         }
     }
-    return null;
+
+    // Fetch the last 64 KB to finish the OpenSubtitles hash if we got the first 64 KB and total size
+    if (headChunk && headChunk.length >= HASH_CHUNK_BYTES && Number.isInteger(size) && size >= HASH_CHUNK_BYTES) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 5000);
+        let tailRes;
+        try {
+            tailRes = await fetch(url, {
+                method: 'GET',
+                headers: { Range: `bytes=${size - HASH_CHUNK_BYTES}-${size - 1}` },
+                referrerPolicy: 'no-referrer',
+                signal: controller.signal,
+            });
+            if (tailRes.status === 206) {
+                const tailBuf = new Uint8Array(await tailRes.arrayBuffer());
+                if (tailBuf.length >= HASH_CHUNK_BYTES) {
+                    const tailChunk = tailBuf.subarray(0, HASH_CHUNK_BYTES);
+                    videoHash = BigInt.asUintN(64, BigInt(size) + sumUint64LE(headChunk) + sumUint64LE(tailChunk))
+                        .toString(16)
+                        .padStart(16, '0');
+                }
+            }
+        } catch (_) {
+            // Hash is optional; size and fileName still work
+        } finally {
+            clearTimeout(timeoutId);
+            controller.abort();
+            if (tailRes?.body) await tailRes.body.cancel().catch(() => {});
+        }
+    }
+
+    return { container, size, fileName, videoHash };
+}
+
+export async function detectContainer(url) {
+    const { container } = await probeStreamInfo(url);
+    return container;
 }
 //#endregion
 
+
+//#region Wasm and Classes
 async function ensureWasm() {
     if (wasm) return wasm;
     if (!wasmLoading) {
@@ -570,6 +688,7 @@ class Demuxer {
         }
     }
 }
+//#endregion
 
 //#region Core Engine
 class CoreEngine {

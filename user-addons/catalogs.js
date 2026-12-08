@@ -197,12 +197,10 @@ export function initCustomCatalogsState() {
     for (const type in addonState) delete addonState[type];
 
     const addons = getCatalogProviders();
-    console.log(addons);
 
     // Iterate every addon
     for (const addon of addons) {
         if(addon.id === "local.default.addon") continue;
-        console.log(addon);
         const baseUrl = addon.url.replace(/\/manifest\.json$/, '');
         const addonKey = baseUrl.replace(/[^a-zA-Z0-9]/g, '-');
 
