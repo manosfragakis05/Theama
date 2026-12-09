@@ -6,7 +6,7 @@ import { showStreamPicker, submitStreamSource } from './user-addons/scraper-rend
 import { getLibraryActionLabel, getCurrentUserSettings } from './user-data/user-settings.js';
 import { getMediaDurationMinutes, selectFirstSource } from './utils/auto-stream.js';
 import { loadAniListDetailRows } from './user-data/anilist-recommendations.js';
-import { addToWatchlist, getAllWatchlists } from './user-data/profile.js';
+import { addToWatchlist, getAllWatchlists, getWatchlistIdsForMedia } from './user-data/profile.js';
 import { fetchFirstValidMeta } from './user-addons/catalogs.js';
 
 //#region State and Data
@@ -52,20 +52,16 @@ export async function openMasterDetail(mediaObject) {
     renderMasterDetailView(mediaObject);
     loadAniListDetailRows(mediaObject, openMasterDetail);
 
+    // In openMasterDetail(mediaObject)
     const seasonsContainer = document.getElementById('media-seasons');
+    const listContainer = document.getElementById('episode-list-container');
     if (mediaObject.type === 'series' || mediaObject.type === 'tv') {
-        seasonsContainer.classList.remove("hidden");
+        seasonsContainer.classList.remove('hidden');
 
         // --- INJECT LOADING STATE ---
-        const dropdownBtn = document.getElementById('season-dropdown-btn');
-        const dropdownText = document.getElementById('season-dropdown-text');
-        const listContainer = document.getElementById('episode-list-container');
-
-        if (dropdownBtn) dropdownBtn.disabled = true; // Prevent clicks while loading
-        if (dropdownText) dropdownText.textContent = "Loading episodes...";
+        setTmdbSeasonOptions([{ value: '', label: 'Loading episodes...' }], '', { disabled: true });
 
         if (listContainer) {
-            // Tailwind spinner and pulsing text
             listContainer.innerHTML = `
                 <div class="flex flex-col items-center justify-center py-16 px-4 col-span-full">
                     <svg class="animate-spin h-10 w-10 text-blue-500 mb-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -77,12 +73,14 @@ export async function openMasterDetail(mediaObject) {
             `;
         }
     } else {
-        seasonsContainer.classList.add("hidden");
+        seasonsContainer.classList.add('hidden');
+        setTmdbSeasonOptions([], '');
+        listContainer?.replaceChildren();
     }
 
     // Fetch missing data
     await checkFullData(mediaObject, current);
-    initDetailWatchlistDropdown();
+    initDetailWatchlistDropdown(current, mediaObject);
 }
 
 async function checkFullData(mediaObject, current = detailGeneration) {
@@ -194,9 +192,8 @@ async function checkFullData(mediaObject, current = detailGeneration) {
 
             // If it fails, replace the spinner with an error message
             const listContainer = document.getElementById('episode-list-container');
-            const dropdownText = document.getElementById('season-dropdown-text');
-            if ((mediaObject.type === 'series' || mediaObject.type === "tv") && listContainer) {
-                dropdownText.textContent = "Error";
+            if ((mediaObject.type === 'series' || mediaObject.type === 'tv') && listContainer) {
+                setTmdbSeasonOptions([{ value: '', label: 'Error' }], '', { disabled: true });
                 listContainer.innerHTML = `
                 <div class="w-full py-10 text-center">
                     <p class="text-red-400 font-semibold mb-1">Failed to load episodes.</p>
@@ -268,9 +265,8 @@ async function checkFullData(mediaObject, current = detailGeneration) {
                 renderSeason(mediaObject);
             } else if (mediaObject.type === 'series') {
                 const listContainer = document.getElementById('episode-list-container');
-                const dropdownText = document.getElementById('season-dropdown-text');
                 if (listContainer) {
-                    dropdownText.textContent = "No Episodes";
+                    setTmdbSeasonOptions([{ value: '', label: 'No Episodes' }], '', { disabled: true });
                     listContainer.innerHTML = `<p class="text-slate-500 py-10 text-center col-span-full">No episodes found for this show.</p>`;
                 }
             }
@@ -458,77 +454,94 @@ export async function handlePlayAction(mediaObject) {
 }
 
 // Add to Watchlists
-export async function initDetailWatchlistDropdown() {
+export async function initDetailWatchlistDropdown(generation = detailGeneration, mediaObject = null) {
     const dropdown = document.getElementById('detail-watchlist-dropdown');
     const toggleBtn = document.getElementById('btn-add-watchlist');
     const menu = document.getElementById('detail-watchlist-menu');
+    const chevron = document.getElementById('detail-watchlist-chevron');
     if (!dropdown || !toggleBtn || !menu) return;
+
+    const stored = mediaStore.get();
+    const lookupMedia = {
+        ...stored,
+        ...mediaObject,
+        imdbId: mediaObject?.imdbId || mediaObject?.imdb_id || stored.imdbId || null
+    };
+
+    const [lists, savedWatchlistIds] = await Promise.all([
+        getAllWatchlists(),
+        getWatchlistIdsForMedia(lookupMedia)
+    ]);
+    if (generation !== detailGeneration) return;
 
     const setOpen = (open) => {
         menu.classList.toggle('hidden', !open);
         toggleBtn.setAttribute('aria-expanded', String(open));
+        chevron?.classList.toggle('rotate-180', open);
     };
 
-    const renderMenu = async () => {
-        const lists = await getAllWatchlists();
-        menu.replaceChildren();
+    menu.replaceChildren();
 
-        if (!lists.length) {
-            const empty = document.createElement('p');
-            empty.className = 'px-3 py-2 text-xs text-slate-400';
-            empty.textContent = 'No watchlists found.';
-            menu.appendChild(empty);
-            return;
-        }
-
-        lists.forEach((list) => {
+    if (!lists?.length) {
+        const empty = document.createElement('p');
+        empty.className = 'px-3 py-2 text-xs text-slate-400';
+        empty.textContent = 'No watchlists found.';
+        menu.appendChild(empty);
+    } else {
+        // Inside initDetailWatchlistDropdown() in api.js
+        for (const list of lists) {
+            let inWatchlist = savedWatchlistIds.has(String(list.id));
             const btn = document.createElement('button');
             btn.type = 'button';
-            btn.setAttribute('role', 'menuitem');
-            btn.className = 'flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-slate-200 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400';
+            btn.setAttribute('role', 'menuitemcheckbox');
+            btn.setAttribute('aria-checked', String(inWatchlist));
+            btn.className = 'flex w-full items-center justify-between gap-4 rounded-lg px-3.5 py-2.5 text-left text-sm font-medium text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400';
 
             const nameSpan = document.createElement('span');
-            nameSpan.className = 'truncate';
+            nameSpan.className = 'min-w-0 truncate';
             nameSpan.textContent = list.name;
             btn.appendChild(nameSpan);
 
-            // Optional: show a checkmark if the current item is already in this list
-            //if (list.hasCurrentMedia) {
-            //    const check = document.createElement('span');
-            //    check.className = 'text-xs font-bold text-blue-400 shrink-0';
-            //    check.textContent = '✓';
-            //    btn.appendChild(check);
-            //}
+            const checkEl = document.createElement('span');
+            checkEl.className = 'check-arrow shrink-0';
+            checkEl.setAttribute('aria-hidden', 'true');
+            checkEl.classList.toggle('hidden', !inWatchlist);
+            btn.appendChild(checkEl);
 
-            btn.addEventListener('click', () => {
+            btn.addEventListener('click', async () => {
                 setOpen(false);
-                addToWatchlist(list);
+                if (inWatchlist) {
+                    showToast(`Already in ${list.name}.`, 'info');
+                    return;
+                }
+                const wasSaved = btn.getAttribute('aria-checked') === 'true';
+                btn.setAttribute('aria-checked', 'true');
+                checkEl.classList.remove('hidden');
+                try {
+                    const result = await addToWatchlist(list);
+                    if (result === false) {
+                        btn.setAttribute('aria-checked', String(wasSaved));
+                        checkEl.classList.toggle('hidden', !wasSaved);
+                    } else {
+                        inWatchlist = true;
+                    }
+                } catch {
+                    btn.setAttribute('aria-checked', String(wasSaved));
+                    checkEl.classList.toggle('hidden', !wasSaved);
+                }
             });
 
             menu.appendChild(btn);
-        });
-    };
+        }
+    }
 
     toggleBtn.onclick = (e) => {
         e.stopPropagation();
-        const willOpen = menu.classList.contains('hidden');
-        if (willOpen) renderMenu();
-        setOpen(willOpen);
+        setOpen(menu.classList.contains('hidden'));
     };
-
-    document.addEventListener('click', (e) => {
-        if (!menu.classList.contains('hidden') && !dropdown.contains(e.target)) {
-            setOpen(false);
-        }
-    });
-
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && !menu.classList.contains('hidden')) {
-            setOpen(false);
-            toggleBtn.focus();
-        }
-    });
 }
+
+
 
 //#region Anime Mapping
 // Anime detector and mappings for TMBD ONLY
@@ -587,7 +600,11 @@ function renderMasterDetailView(mediaObject) {
 
     const playBtn = document.getElementById('add-library-btn');
     if (playBtn) {
-        document.getElementById('add-library-label').textContent = getLibraryActionLabel();
+        const label = getLibraryActionLabel();
+        const isPlay = label === 'Play';
+
+        document.getElementById('add-library-label').textContent = label;
+
         playBtn.onclick = () => {
             if (!playBtn.disabled) handlePlayAction(mediaObject);
         };
@@ -645,66 +662,39 @@ export function renderSeason(mediaObject) {
     if (!mediaObject || !mediaObject.seasons || mediaObject.seasons.length === 0) return;
 
     const activeSeasonData = mediaObject.seasons.find(s => s.seasonNumber === mediaObject.activeSeason) || mediaObject.seasons[0];
-
-    const dropdownBtn = document.getElementById('season-dropdown-btn');
-    const dropdownText = document.getElementById('season-dropdown-text');
-    const dropdownMenu = document.getElementById('season-dropdown-menu');
-    const chevron = document.getElementById('season-dropdown-chevron');
     const listContainer = document.getElementById('episode-list-container');
 
     const cardTemplate = document.getElementById('episode-card-template').content.firstElementChild.cloneNode(true);
     cardTemplate.querySelector('[data-action="download"]')?.parentElement.remove();
     cardTemplate.querySelector('.picker-episode-menu')?.remove();
 
-    dropdownText.textContent = activeSeasonData.name || `Season ${activeSeasonData.seasonNumber}`;
-    dropdownBtn.disabled = false;
+    const isCollection = Boolean(mediaObject.isCollection);
+    const seasonSelect = setTmdbSeasonOptions(
+        mediaObject.seasons.map(season => ({
+            value: season.seasonNumber,
+            label: season.name || `Season ${season.seasonNumber}`
+        })),
+        activeSeasonData.seasonNumber,
+        { disabled: isCollection, hideChevron: isCollection }
+    );
 
-    if (mediaObject.isCollection) {
-        dropdownBtn.disabled = true;
-        if (chevron) chevron.classList.add('hidden');
-    } else {
-        dropdownBtn.disabled = false;
-        if (chevron) chevron.classList.remove('hidden');
+    if (seasonSelect) {
+        seasonSelect.onchange = (e) => {
+            const clickedSeasonNum = parseInt(e.target.value, 10);
+            if (Number.isNaN(clickedSeasonNum) || clickedSeasonNum === mediaObject.activeSeason) return;
+
+            mediaObject.activeSeason = clickedSeasonNum;
+            const newSeason = mediaObject.seasons.find(s => s.seasonNumber === clickedSeasonNum);
+            mediaObject.activeEpisode = newSeason?.episodes[0]?.episodeNumber || 1;
+            mediaObject.activeEpisodeId = newSeason?.episodes[0]?.id;
+
+            if (mediaObject.animeMappings) updateActiveKitsuMapping(mediaObject);
+
+            renderSeason(mediaObject);
+        };
     }
 
-    dropdownBtn.onclick = (e) => {
-        e.stopPropagation();
-        dropdownMenu.classList.toggle('hidden');
-        chevron.classList.toggle('rotate-180');
-    };
-
-    const activeCardClasses = ['scale-105', 'bg-slate-800/70'];
-
-    dropdownMenu.innerHTML = mediaObject.seasons.map(season => {
-        const isActive = season.seasonNumber === mediaObject.activeSeason;
-        const activeClasses = isActive ? 'bg-blue-600/20 text-blue-400 border-blue-500' : 'text-white border-transparent';
-        return `
-            <button data-season="${season.seasonNumber}"
-                    class="season-btn w-full text-left px-4 py-3 hover:bg-slate-700/50 transition font-semibold text-base whitespace-nowrap border-b-2 border-slate-700/30 last:border-b-0 ${activeClasses}">
-                ${season.name || `Season ${season.seasonNumber}`}
-            </button>
-        `;
-    }).join('');
-
-    dropdownMenu.querySelectorAll('.season-btn').forEach(btn => {
-        btn.onclick = (e) => {
-            const clickedSeasonNum = parseInt(e.currentTarget.dataset.season);
-            dropdownMenu.classList.add('hidden');
-            chevron.classList.remove('rotate-180');
-
-            if (clickedSeasonNum !== mediaObject.activeSeason) {
-                mediaObject.activeSeason = clickedSeasonNum;
-                const newSeason = mediaObject.seasons.find(s => s.seasonNumber === clickedSeasonNum);
-                mediaObject.activeEpisode = newSeason?.episodes[0]?.episodeNumber || 1;
-
-                mediaObject.activeEpisodeId = newSeason?.episodes[0]?.id;
-
-                if (mediaObject.animeMappings) updateActiveKitsuMapping(mediaObject);
-
-                renderSeason(mediaObject);
-            }
-        };
-    });
+    const ACTIVE_EPISODE_CLASS = 'is-active-episode';
 
     listContainer.replaceChildren();
 
@@ -742,19 +732,16 @@ export function renderSeason(mediaObject) {
         }
 
         if (ep.episodeNumber === mediaObject.activeEpisode) {
-            card.classList.remove('border-transparent');
-            card.classList.add(...activeCardClasses);
+            card.classList.add(ACTIVE_EPISODE_CLASS);
         }
 
         card.onclick = () => {
             mediaObject.activeEpisode = ep.episodeNumber;
 
             listContainer.querySelectorAll('.picker-episode-card').forEach(c => {
-                c.classList.remove(...activeCardClasses);
-                c.classList.add('border-transparent');
+                c.classList.remove(ACTIVE_EPISODE_CLASS);
             });
-            card.classList.remove('border-transparent');
-            card.classList.add(...activeCardClasses);
+            card.classList.add(ACTIVE_EPISODE_CLASS);
 
             // TMDB ONLY
             if (mediaObject.animeMappings) updateActiveKitsuMapping(mediaObject);
@@ -797,11 +784,15 @@ export function closeMovieDetail() {
 
         // 1. Clear the JavaScript memory
         mediaStore.clear();
+        closeDetailWatchlistMenu();
 
+        // In closeMovieDetail() inside hideAfterAnimate()
         document.getElementById('detail-poster').src = '';
         document.getElementById('detail-backdrop').removeAttribute('src');
 
-        document.getElementById('episode-list-container').replaceChildren();
+        document.getElementById('media-seasons')?.classList.add('hidden');
+        setTmdbSeasonOptions([], '');
+        document.getElementById('episode-list-container')?.replaceChildren();
 
     }, { once: true });
 }
@@ -815,3 +806,50 @@ document.addEventListener('click', () => {
     }
 });
 //#endregion
+
+// In setTmdbSeasonOptions()
+function setTmdbSeasonOptions(options, selectedValue = '', { disabled = false, hideChevron = false } = {}) {
+    const seasonSelect = document.getElementById('tmdb-season-select');
+    if (!seasonSelect) return null;
+
+    seasonSelect.onchange = null;
+    seasonSelect.querySelectorAll('option').forEach((opt) => opt.remove());
+
+    for (const { value, label } of options) {
+        const opt = document.createElement('option');
+        opt.value = String(value);
+        opt.textContent = label;
+        opt.selected = String(value) === String(selectedValue);
+        seasonSelect.appendChild(opt);
+    }
+
+    seasonSelect.value = String(selectedValue);
+    seasonSelect.disabled = disabled;
+
+    const chevron = seasonSelect.querySelector('.season-dropdown-icon');
+    if (chevron) chevron.classList.toggle('hidden', hideChevron);
+
+    return seasonSelect;
+}
+
+function closeDetailWatchlistMenu() {
+    const menu = document.getElementById('detail-watchlist-menu');
+    if (menu && !menu.classList.contains('hidden')) {
+        menu.classList.add('hidden');
+        document.getElementById('btn-add-watchlist')?.setAttribute('aria-expanded', 'false');
+        document.getElementById('detail-watchlist-chevron')?.classList.remove('rotate-180');
+    }
+}
+
+document.addEventListener('click', (e) => {
+    const dropdown = document.getElementById('detail-watchlist-dropdown');
+    if (dropdown && !dropdown.contains(e.target)) {
+        closeDetailWatchlistMenu();
+    }
+});
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        closeDetailWatchlistMenu();
+    }
+});

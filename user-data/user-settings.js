@@ -10,9 +10,9 @@ const THEME_META_COLORS = {
 let userSettings = {
     addon_links: [],
     user_preferences: {
-        saveKeyToCloud: false,
+        saveKeyToCloud: true,
         torboxApiKey: "",
-        saveAddonsToCloud: false,
+        saveAddonsToCloud: true,
         parseAddonLinks: false,
         playOnAdd: true,
         playFirstSource: false,
@@ -53,7 +53,7 @@ export function shouldPlayOnAdd() {
 }
 
 export function getLibraryActionLabel() {
-    return shouldPlayOnAdd() ? 'Add & Play' : 'Add to library';
+    return shouldPlayOnAdd() ? 'Play' : 'Add to library';
 }
 
 function updatePlayOnAddUI() {

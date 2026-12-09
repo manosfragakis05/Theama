@@ -24,8 +24,8 @@ import {
     activeDownloads,
     getActiveDownloadKey
 } from '../streaming/download.js';
-import { addToWatchlist, getAllWatchlists } from '../user-data/profile.js';
-import { addToAppLibrary } from '../pages/app-library.js';
+import { addToWatchlist, getAllWatchlists, getWatchlistIdsForMedia } from '../user-data/profile.js';
+import { addToAppLibrary, isMediaInAppLibrary } from '../pages/app-library.js';
 
 const MERGED_SOURCE = 'merged';
 const VIDEO_EXT_REGEX = /\.(mkv|mp4|avi|mov)$/i;
@@ -49,6 +49,7 @@ export async function openPicker(libraryData, tmdbId, title, source = 'app-libra
     picker.querySelector('#picker-backdrop')?.removeAttribute('src');
     picker.querySelector('#picker-series-title').textContent = title || '';
     picker.querySelector('#picker-description').textContent = '';
+    updatePlayButtonLabel('Play');
 
     for (const selector of ['#picker-rating', '#picker-year', '#picker-runtime', '#picker-cast']) {
         const el = picker.querySelector(selector);
@@ -75,7 +76,7 @@ export async function openPicker(libraryData, tmdbId, title, source = 'app-libra
 
     const [mediaMetadata, initialWatchProgress, torrentGroups] = await Promise.all([
         fetchMediaMetadata(lookupId, libraryData.baseUrl, libraryData.type),
-        tmdbId ? fetchWatchProgress(tmdbId, userId) : Promise.resolve(null),
+        tmdbId ? fetchWatchProgress(tmdbId, libraryData.type, userId) : Promise.resolve(null),
         buildTorrentGroups(torrents, libraryData.type)
     ]);
 
@@ -83,7 +84,7 @@ export async function openPicker(libraryData, tmdbId, title, source = 'app-libra
     const resolvedTmdbId = Number(tmdbId || formattedMetadata?.tmdbId) || null;
 
     const [watchProgress, seasonData] = await Promise.all([
-        tmdbId ? initialWatchProgress : (resolvedTmdbId ? fetchWatchProgress(resolvedTmdbId, userId) : null),
+        tmdbId ? initialWatchProgress : (resolvedTmdbId ? fetchWatchProgress(resolvedTmdbId, libraryData.type, userId) : null),
         libraryData.baseUrl && resolvedTmdbId
             ? fetchMediaMetadata(resolvedTmdbId, null, libraryData.type).then(formatMediaMetadata)
             : formattedMetadata
@@ -247,6 +248,7 @@ function buildRawPickerData(torrents, title) {
     return {
         title,
         tmdbId: null,
+        watchProgress: null,
         seasons: episodes.length ? [{
             key: 'files',
             label: 'Files',
@@ -396,7 +398,6 @@ async function preProcessEpisodeTorrentData(videoFiles, fallbackShowName, fallba
         });
     }
 
-    // Pass 1: Register base seasons from primary TV episodes
     for (const entry of parsedEntries) {
         if (entry.fileType !== 'TV') continue;
 
@@ -425,7 +426,6 @@ async function preProcessEpisodeTorrentData(videoFiles, fallbackShowName, fallba
         }
     }
 
-    // Fallback when torrent contains no 'TV' files (e.g., standalone Movie or OVA pack)
     if (baseSeasonsMap.size === 0) {
         const explicitSeasons = [...new Set(parsedEntries.map(e => e.rawSeason).filter(s => s != null))];
         if (explicitSeasons.length > 0) {
@@ -459,7 +459,6 @@ async function preProcessEpisodeTorrentData(videoFiles, fallbackShowName, fallba
 
     const seasonsByLengthDesc = [...baseSeasonsList].sort((a, b) => b.label.length - a.label.length);
 
-    // Pass 2: Assign every file to its season and fileType group
     for (const entry of parsedEntries) {
         const isMovie = entry.fileType === 'Movie';
         let targetSeason = null;
@@ -602,7 +601,6 @@ async function loadEpisodeGroups(franchiseGroups, formattedMedia) {
 
     const imdbId = formattedMedia.imdbId || null;
 
-    // 1. Hydrate Movies (runtime + imdbId + tmdbId)
     const movieGroups = Object.values(franchiseGroups).filter(g => g.fileType === 'Movie');
     if (movieGroups.length > 0) {
         const movieIds = new Set(
@@ -637,7 +635,6 @@ async function loadEpisodeGroups(franchiseGroups, formattedMedia) {
         }
     }
 
-    // 2. Hydrate TV, Anime & Extras
     const nonMovieGroups = Object.values(franchiseGroups).filter(g => g.files.length && g.fileType !== 'Movie');
     const tmdbSeasons = formattedMedia.raw?.seasons;
     if (!nonMovieGroups.length || !Array.isArray(tmdbSeasons)) return franchiseGroups;
@@ -699,7 +696,6 @@ async function loadEpisodeGroups(franchiseGroups, formattedMedia) {
             let isSplitOverflow = false;
 
             if (!tmdbSeasonObj && file.sourceType === 'torrent') {
-                // Packed anime season -> map absolute episode via AniZip to TMDB season
                 const aniEp = aniZipData?.episodes?.[targetEp];
                 if (aniEp?.absoluteEpisodeNumber) {
                     const tmdbMapped = mapAbsoluteToTmdbRelative(aniEp.absoluteEpisodeNumber, tmdbSeasons);
@@ -710,7 +706,6 @@ async function loadEpisodeGroups(franchiseGroups, formattedMedia) {
                     }
                 }
             } else if (file.sourceType === 'torrent' && tmdbSeasonObj && targetEp > tmdbSeasonObj.episode_count) {
-                // Split season overflow (e.g. HxH)
                 const startsRelative = group.files.some(
                     f => f.sourceTorrent === file.sourceTorrent && Number.parseInt(f.episode, 10) === 1
                 );
@@ -799,7 +794,7 @@ function createPickerSourceSelector(sources, label) {
             ...[...sources].map(([sourceKey, source], index) => ({
                 value: sourceKey,
                 label: labels.indexOf(labels[index]) !== labels.lastIndexOf(labels[index])
-                    ? `${labels[index]} - Source ${index + 1}`
+                    ? `${labels[index]} — Source ${index + 1}`
                     : labels[index],
                 sourceData: source.sourceType === 'url' || !source.name ? null : customParser(source.name)
             }))
@@ -994,7 +989,175 @@ function preparePickerGroups(franchiseGroups, { title: cleanName, tmdbId, fallba
         season.episodes = season.variants[MERGED_SOURCE].episodes;
     }
 
-    return { title: cleanName, tmdbId, seasons };
+    return { title: cleanName, tmdbId, seasons, watchProgress };
+}
+//#endregion
+
+//#region Smart Resume Resolution
+function parseSeasonEpisodeKey(key) {
+    if (typeof key !== 'string' || !/^\d+:\d+$/.test(key)) return null;
+    const [season, episode] = key.split(':').map(Number);
+    return Number.isSafeInteger(season) && Number.isSafeInteger(episode)
+        ? { season, episode }
+        : null;
+}
+
+function getDefaultSeasonEpisodes(season) {
+    const defaultSource = season.sourceSelector?.value ?? MERGED_SOURCE;
+    return season.variants[defaultSource]?.episodes || season.episodes || [];
+}
+
+function isPrimaryPlayable(episode) {
+    return episode.fileType === 'TV' || episode.fileType === 'Movie' || episode.fileType === 'File';
+}
+
+function isEpisodeInProgress(episode) {
+    return episode.progressPercent !== null && episode.progressPercent > 0 && !episode.isWatched;
+}
+
+function getEpisodeCoords(episode) {
+    return {
+        season: Number.isFinite(episode.seasonNumber) ? episode.seasonNumber : 0,
+        episode: Number.isFinite(episode.watchEpisodeNumber ?? episode.episodeNumber)
+            ? (episode.watchEpisodeNumber ?? episode.episodeNumber)
+            : 0
+    };
+}
+
+function isAtOrAfter(coords, anchor) {
+    return coords.season > anchor.season
+        || (coords.season === anchor.season && coords.episode >= anchor.episode);
+}
+
+function isAfter(coords, anchor) {
+    return coords.season > anchor.season
+        || (coords.season === anchor.season && coords.episode > anchor.episode);
+}
+
+function resolveInitialResumeState(seasons, watchProgress) {
+    if (!seasons.length) return { seasonKey: null, episode: null };
+
+    const seasonEntries = seasons.map(season => ({
+        season,
+        episodes: getDefaultSeasonEpisodes(season)
+    }));
+
+    // 1. Check for an actively in-progress episode across all seasons
+    for (const { season, episodes } of seasonEntries) {
+        const inProgress = episodes.find(isEpisodeInProgress);
+        if (inProgress) {
+            return { seasonKey: season.key, episode: inProgress };
+        }
+    }
+
+    // 2. Check current_episode (e.g., if it was just finished, advance to the next unwatched episode)
+    const currentCoords = parseSeasonEpisodeKey(watchProgress?.current_episode);
+    if (currentCoords) {
+        for (const { season, episodes } of seasonEntries) {
+            const matched = episodes.find(ep =>
+                isPrimaryPlayable(ep)
+                && ep.seasonNumber === currentCoords.season
+                && (ep.watchEpisodeNumber ?? ep.episodeNumber) === currentCoords.episode
+            );
+            if (matched && !matched.isWatched) {
+                return { seasonKey: season.key, episode: matched };
+            }
+        }
+
+        // Current episode is watched or unavailable -> find next unwatched primary episode after it
+        for (const { season, episodes } of seasonEntries) {
+            const nextUnwatched = episodes.find(ep =>
+                isPrimaryPlayable(ep)
+                && !ep.isWatched
+                && isAfter(getEpisodeCoords(ep), currentCoords)
+            );
+            if (nextUnwatched) {
+                return { seasonKey: season.key, episode: nextUnwatched };
+            }
+        }
+    }
+
+    // 3. Fall back to the highest watched episode in watched_counts -> advance to next unwatched
+    let highestWatched = null;
+    for (const [key, count] of Object.entries(watchProgress?.watched_counts || {})) {
+        if (!(Number(count) > 0)) continue;
+        const parsed = parseSeasonEpisodeKey(key);
+        if (!parsed) continue;
+        if (!highestWatched || isAfter(parsed, highestWatched)) {
+            highestWatched = parsed;
+        }
+    }
+
+    if (highestWatched) {
+        for (const { season, episodes } of seasonEntries) {
+            const nextUnwatched = episodes.find(ep =>
+                isPrimaryPlayable(ep)
+                && !ep.isWatched
+                && isAfter(getEpisodeCoords(ep), highestWatched)
+            );
+            if (nextUnwatched) {
+                return { seasonKey: season.key, episode: nextUnwatched };
+            }
+        }
+    }
+
+    // 4. Default to the first season and its first unwatched (or first) primary episode
+    const firstSeason = seasonEntries[0];
+    const firstEpisode = firstSeason.episodes.find(ep => isPrimaryPlayable(ep) && !ep.isWatched)
+        || firstSeason.episodes.find(isPrimaryPlayable)
+        || firstSeason.episodes[0]
+        || null;
+
+    return { seasonKey: firstSeason.season.key, episode: firstEpisode };
+}
+
+function resolveSeasonTargetEpisode(episodes, preferredEpisode = null) {
+    if (!episodes.length) return null;
+    if (preferredEpisode && episodes.includes(preferredEpisode)) return preferredEpisode;
+
+    return episodes.find(isEpisodeInProgress)
+        || episodes.find(ep => isPrimaryPlayable(ep) && !ep.isWatched)
+        || episodes.find(isPrimaryPlayable)
+        || episodes[0];
+}
+
+function formatPlayButtonLabel(episode, isInitialDefaultPosition) {
+    if (!episode) return 'Play';
+
+    const inProgress = isEpisodeInProgress(episode);
+    if (episode.fileType === 'Movie') {
+        return inProgress ? 'Resume' : 'Play';
+    }
+
+    const seasonNum = episode.seasonNumber;
+    const epNum = episode.watchEpisodeNumber ?? episode.episodeNumber;
+    const tag = seasonNum != null && epNum != null
+        ? `S${seasonNum} E${epNum}`
+        : epNum != null
+            ? `E${epNum}`
+            : '';
+
+    if (inProgress) return tag ? `Resume ${tag}` : 'Resume';
+    if (!isInitialDefaultPosition && tag) return `Play ${tag}`;
+    return 'Play';
+}
+
+function updatePlayButtonLabel(label) {
+    const btn = document.getElementById('picker-play-btn');
+    if (!btn) return;
+
+    const textTarget = btn.querySelector('[data-play-label], span:not(.sr-only)');
+    if (textTarget) {
+        textTarget.textContent = label;
+        return;
+    }
+
+    const textNode = [...btn.childNodes].find(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+    if (textNode) {
+        textNode.textContent = ` ${label}`;
+    } else {
+        btn.textContent = label;
+    }
 }
 //#endregion
 
@@ -1038,7 +1201,7 @@ function renderPickerSourceBadges(sourceData) {
 }
 
 function renderPickerUI(pickerData, listElement, mediaMetadata) {
-    const { title, seasons } = pickerData;
+    const { title, seasons, watchProgress } = pickerData;
     const picker = document.getElementById('file-picker');
     const poster = picker.querySelector('#picker-poster');
     const backdrop = picker.querySelector('#picker-backdrop');
@@ -1071,6 +1234,7 @@ function renderPickerUI(pickerData, listElement, mediaMetadata) {
 
     const selectedSources = new Map();
     let visibleEpisodes = [];
+    let activePlayTarget = null;
     let playbackRequested = false;
 
     const playEpisodes = async (episodes, options = {}) => {
@@ -1109,14 +1273,18 @@ function renderPickerUI(pickerData, listElement, mediaMetadata) {
             }
         } : null;
 
-        return { sourceSelector, groups: selected.groups };
+        return { sourceSelector, groups: selected.groups, episodes: selected.episodes };
     };
 
     renderPickerView({
         title: mediaMetadata?.title || title,
         seasons,
+        watchProgress,
         getSeason,
-        onPlay: () => playEpisodes(visibleEpisodes),
+        onActiveTargetChange: targetEpisode => {
+            activePlayTarget = targetEpisode;
+        },
+        onPlay: () => playEpisodes(visibleEpisodes, activePlayTarget ? { startItem: activePlayTarget } : {}),
         onShuffle: () => playEpisodes(visibleEpisodes, { shuffled: true }),
         onQueue: () => queueEpisodes(visibleEpisodes, { includeThemes: false }),
         onEpisodePlay: (episode, group) => playEpisodes(group.episodes, { startItem: episode, includeThemes: true }),
@@ -1159,7 +1327,20 @@ function showActiveDownloadUi(card, downloadKey, percent) {
 }
 
 function renderPickerView(
-    { title, seasons, getSeason, onPlay, onShuffle, onQueue, onGroupQueue, onEpisodePlay, onEpisodeQueue, onEpisodeDownload },
+    {
+        title,
+        seasons,
+        watchProgress,
+        getSeason,
+        onActiveTargetChange,
+        onPlay,
+        onShuffle,
+        onQueue,
+        onGroupQueue,
+        onEpisodePlay,
+        onEpisodeQueue,
+        onEpisodeDownload
+    },
     listElement
 ) {
     closeEpisodeMenus();
@@ -1193,7 +1374,7 @@ function renderPickerView(
     sourceContainer.classList.add('hidden');
     renderPickerSourceBadges(null);
 
-    const renderGroup = group => {
+    const renderGroup = (group, activeTarget) => {
         const groupElement = document.getElementById('picker-episode-group-template').content.firstElementChild.cloneNode(true);
         const row = groupElement.querySelector('.picker-episode-row');
         const cardTemplate = document.getElementById('episode-card-template').content.firstElementChild;
@@ -1209,6 +1390,11 @@ function renderPickerView(
         for (const episode of group.episodes) {
             const card = cardTemplate.cloneNode(true);
             card.dataset.artwork = episode.fileType === 'Movie' ? 'poster' : 'thumbnail';
+
+            if (episode === activeTarget) {
+                card.dataset.activeEpisode = 'true';
+                card.classList.add('is-active-episode');
+            }
 
             const badge = card.querySelector('.picker-episode-badge');
             badge.classList.toggle('hidden', episode.fileType === 'Movie' || !episode.badge);
@@ -1384,11 +1570,17 @@ function renderPickerView(
         listElement.appendChild(groupElement);
     };
 
-    const renderSeason = seasonKey => {
+    const renderSeason = (seasonKey, { preferredEpisode = null, scrollToActive = true } = {}) => {
         closeEpisodeMenus();
         listElement.replaceChildren();
 
-        const { sourceSelector, groups } = getSeason(seasonKey);
+        const { sourceSelector, groups, episodes } = getSeason(seasonKey);
+        const targetEpisode = resolveSeasonTargetEpisode(episodes, preferredEpisode);
+        const isFirstSeasonAndEpisode = seasonKey === seasons[0]?.key && targetEpisode === episodes[0];
+
+        onActiveTargetChange(targetEpisode);
+        updatePlayButtonLabel(formatPlayButtonLabel(targetEpisode, isFirstSeasonAndEpisode));
+
         const selectedSource = sourceSelector?.options.find(s => s.value === sourceSelector.value);
         renderPickerSourceBadges(selectedSource?.sourceData);
 
@@ -1411,7 +1603,7 @@ function renderPickerView(
                     const picker = document.getElementById('file-picker');
                     const scrollTop = picker.scrollTop;
                     sourceSelector.onChange(source.value);
-                    renderSeason(seasonKey);
+                    renderSeason(seasonKey, { scrollToActive: true });
                     [...sourceContainer.children].find(item => item.value === source.value)?.focus({ preventScroll: true });
                     picker.scrollTop = scrollTop;
                 });
@@ -1421,11 +1613,22 @@ function renderPickerView(
         }
 
         for (const group of groups) {
-            renderGroup(group);
+            renderGroup(group, targetEpisode);
+        }
+
+        if (scrollToActive) {
+            const activeCard = listElement.querySelector('[data-active-episode="true"]');
+            if (activeCard) {
+                requestAnimationFrame(() => {
+                    activeCard.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                });
+            }
         }
     };
 
     if (seasons.length > 0) {
+        const initialResume = resolveInitialResumeState(seasons, watchProgress);
+
         seasonContainer.innerHTML = `
             <select id="library-season-select" aria-label="Season" class="min-h-11 min-w-0 max-w-full rounded-xl bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-200 shadow-lg shadow-black/10 hover:bg-slate-700 cursor-pointer outline-none">
                 <button type="button" class="flex w-full items-center justify-between gap-3 text-left">
@@ -1444,16 +1647,29 @@ function renderPickerView(
             option.textContent = season.label;
             seasonSelect.appendChild(option);
         }
-        seasonSelect.addEventListener('change', e => renderSeason(e.target.value));
-        renderSeason(seasons[0].key);
+        seasonSelect.value = initialResume.seasonKey;
+        seasonSelect.addEventListener('change', e => renderSeason(e.target.value, { scrollToActive: true }));
+
+        renderSeason(initialResume.seasonKey, {
+            preferredEpisode: initialResume.episode,
+            scrollToActive: true
+        });
     } else {
+        onActiveTargetChange(null);
+        updatePlayButtonLabel('Play');
         seasonContainer.innerHTML = '';
         listElement.innerHTML = `<div class="col-span-full text-center text-slate-400 py-10">No video files found.</div>`;
     }
 }
 
 async function renderWatchlistDropdown(mediaObject, sourcePage, generation) {
-    const lists = await getAllWatchlists();
+    const isCloudLibrary = sourcePage === 'cloud-library';
+    const sourceKey = mediaObject.torrents?.[0]?.hash ?? null;
+    const [lists, savedWatchlistIds, inLibrary] = await Promise.all([
+        getAllWatchlists(),
+        getWatchlistIdsForMedia(mediaObject),
+        isCloudLibrary ? isMediaInAppLibrary(mediaObject, sourceKey) : Promise.resolve(false)
+    ]);
     if (generation !== pickerGeneration) return;
 
     const dropdown = document.getElementById('add-to-library-dropdown');
@@ -1463,7 +1679,6 @@ async function renderWatchlistDropdown(mediaObject, sourcePage, generation) {
     const chevron = document.getElementById('add-to-library-chevron');
     if (!dropdown || !toggleBtn || !menu) return;
 
-    const isCloudLibrary = sourcePage === 'cloud-library';
     if (toggleLabel) {
         toggleLabel.textContent = isCloudLibrary ? 'Add to library' : 'Add to watchlist';
     }
@@ -1474,15 +1689,39 @@ async function renderWatchlistDropdown(mediaObject, sourcePage, generation) {
         chevron?.classList.toggle('rotate-180', open);
     };
 
-    const createOptionButton = (label, onClick) => {
+    const createOptionButton = (label, { saved = false, onClick }) => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.setAttribute('role', 'menuitem');
-        btn.className = 'flex w-full items-center justify-between gap-4 rounded-lg px-4 py-3 text-left text-base font-medium leading-relaxed tracking-wide text-slate-100 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400';
-        btn.textContent = label;
-        btn.addEventListener('click', () => {
+        btn.setAttribute('role', 'menuitemcheckbox');
+        btn.setAttribute('aria-checked', String(saved));
+        btn.className = 'flex w-full items-center justify-between gap-4 rounded-lg px-3.5 py-2.5 text-left text-sm font-medium text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400';
+
+        const textSpan = document.createElement('span');
+        textSpan.className = 'min-w-0 truncate';
+        textSpan.textContent = label;
+        btn.appendChild(textSpan);
+
+        const checkEl = document.createElement('span');
+        checkEl.className = 'check-arrow shrink-0';
+        checkEl.setAttribute('aria-hidden', 'true');
+        checkEl.classList.toggle('hidden', !saved);
+        btn.appendChild(checkEl);
+
+        btn.addEventListener('click', async () => {
             setOpen(false);
-            onClick();
+            const wasSaved = btn.getAttribute('aria-checked') === 'true';
+            btn.setAttribute('aria-checked', 'true');
+            checkEl.classList.remove('hidden');
+            try {
+                const result = await onClick();
+                if (result === false) {
+                    btn.setAttribute('aria-checked', String(wasSaved));
+                    checkEl.classList.toggle('hidden', !wasSaved);
+                }
+            } catch {
+                btn.setAttribute('aria-checked', String(wasSaved));
+                checkEl.classList.toggle('hidden', !wasSaved);
+            }
         });
         return btn;
     };
@@ -1490,8 +1729,20 @@ async function renderWatchlistDropdown(mediaObject, sourcePage, generation) {
     menu.replaceChildren();
 
     if (isCloudLibrary) {
+        let isInLibrary = inLibrary;
+
         menu.appendChild(
-            createOptionButton('Add to library', () => addToAppLibrary(mediaObject, mediaObject.torrents?.[0]?.hash))
+            createOptionButton('Add to library', {
+                saved: isInLibrary,
+                onClick: async () => {
+                    if (isInLibrary) {
+                        showToast('Already in your library.', 'info');
+                        return;
+                    }
+                    const added = await addToAppLibrary(mediaObject, sourceKey);
+                    if (added) isInLibrary = true;
+                }
+            })
         );
 
         if (lists?.length) {
@@ -1509,7 +1760,20 @@ async function renderWatchlistDropdown(mediaObject, sourcePage, generation) {
         menu.appendChild(empty);
     } else {
         for (const list of lists || []) {
-            menu.appendChild(createOptionButton(list.name, () => addToWatchlist(list, mediaObject)));
+            let inWatchlist = savedWatchlistIds.has(String(list.id));
+            menu.appendChild(
+                createOptionButton(list.name, {
+                    saved: inWatchlist,
+                    onClick: async () => {
+                        if (inWatchlist) {
+                            showToast(`Already in ${list.name}.`, 'info');
+                            return;
+                        }
+                        const added = await addToWatchlist(list, mediaObject);
+                        if (added) inWatchlist = true;
+                    }
+                })
+            );
         }
     }
 

@@ -1445,7 +1445,7 @@
     </div>
 
     <div id="file-picker"
-        class="hidden fixed inset-0 z-[100] h-[100dvh] overflow-y-auto overscroll-none bg-slate-900 custom-scrollbar"
+        class="hidden fixed inset-0 z-[100] h-[100dvh] overflow-y-auto overflow-x-hidden overscroll-none bg-slate-900 custom-scrollbar"
         role="dialog" aria-modal="true" aria-label="Media files">
 
         <button id="close-episode-picker-btn" type="button" aria-label="Close file picker"
@@ -1486,11 +1486,11 @@
                         <div id="picker-actions" role="group" aria-label="Playback and queue options"
                             class="flex min-w-0 flex-wrap items-center justify-center gap-3 md:justify-start">
                             <button id="picker-play-btn" type="button"
-                                class="inline-flex min-h-12 flex-none cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-r from-blue-700 to-blue-600 px-4 py-3 text-[15px] font-medium leading-5 tracking-normal text-white antialiased shadow-lg shadow-black/10 transition-[filter,transform] duration-200 ease-out hover:brightness-110 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 sm:px-5">
+                                class="inline-flex min-h-12 flex-none cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-3 text-[15px] font-medium leading-5 tracking-normal antialiased shadow-lg shadow-black/10 active:scale-[0.98] sm:px-5">
                                 <span>Play</span>
                             </button>
                             <button id="picker-shuffle-btn" type="button"
-                                class="inline-flex min-h-12 flex-none cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-r from-blue-700 to-blue-600 px-4 py-3 text-[15px] font-medium leading-5 tracking-normal text-white antialiased shadow-lg shadow-black/10 transition-[filter,transform] duration-200 ease-out hover:brightness-110 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 sm:px-5">
+                                class="inline-flex min-h-12 flex-none cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-3 text-[15px] font-medium leading-5 tracking-normal antialiased shadow-lg shadow-black/10 active:scale-[0.98] sm:px-5">
                                 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true" focusable="false"
                                     fill="none" stroke="currentColor">
                                     <use href="#icon-shuffle"></use>
@@ -1498,7 +1498,7 @@
                                 <span>Shuffle</span>
                             </button>
                             <button id="picker-queue-btn" type="button" title="Add Series to Queue"
-                                class="inline-flex min-h-12 flex-none cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-r from-blue-700 to-blue-600 px-4 py-3 text-[15px] font-medium leading-5 tracking-normal text-white antialiased shadow-lg shadow-black/10 transition-[filter,transform] duration-200 ease-out hover:brightness-110 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 sm:px-5">
+                                class="inline-flex min-h-12 flex-none cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-3 text-[15px] font-medium leading-5 tracking-normal antialiased shadow-lg shadow-black/10 active:scale-[0.98] sm:px-5">
                                 <svg class="w-4 h-4 shrink-0" aria-hidden="true" focusable="false" fill="none"
                                     stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -1509,17 +1509,17 @@
                             <div id="add-to-library-dropdown" class="relative inline-flex">
                                 <button id="add-to-library-btn" type="button" aria-expanded="false" aria-haspopup="menu"
                                     aria-controls="add-to-library-menu"
-                                    class="inline-flex min-h-12 flex-none cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-r from-blue-700 to-blue-600 px-4 py-3 text-[15px] font-medium leading-5 tracking-normal text-white antialiased shadow-lg shadow-black/10 transition-[filter,transform] duration-200 ease-out hover:brightness-110 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 sm:px-5">
+                                    class="inline-flex min-h-12 flex-none cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-3 text-[15px] font-medium leading-5 tracking-normal antialiased shadow-lg shadow-black/10 active:scale-[0.98] sm:px-5">
                                     <span>Add to watchlist</span>
                                     <svg id="add-to-library-chevron"
-                                        class="h-4 w-4 shrink-0 transition-transform duration-200" aria-hidden="true"
-                                        focusable="false" fill="none" stroke="currentColor">
+                                        class="season-dropdown-icon h-4 w-4 shrink-0 transition-transform duration-200"
+                                        aria-hidden="true" focusable="false" fill="none" stroke="currentColor">
                                         <use href="#icon-arrow"></use>
                                     </svg>
                                 </button>
 
                                 <div id="add-to-library-menu" role="menu" aria-labelledby="add-to-library-btn"
-                                    class="hidden custom-scrollbar absolute left-0 top-full z-50 mt-2 min-w-full w-max max-w-xs max-h-60 overflow-y-auto rounded-xl border border-slate-700 bg-slate-900/95 p-1.5 shadow-2xl backdrop-blur-xl">
+                                    class="hidden custom-scrollbar absolute left-0 top-full z-50 mt-1.5 min-w-full w-max max-w-xs max-h-60 overflow-y-auto rounded-xl border border-slate-700 bg-slate-800/95 p-1 shadow-xl backdrop-blur-xl">
                                     <!-- Watchlist buttons injected here -->
                                 </div>
                             </div>
@@ -1544,19 +1544,19 @@
                 </div>
             </div>
 
-            <section class="mt-10 md:mt-12 border-t border-slate-700/50 pt-6" aria-label="Media files">
-                <div class="flex min-w-0 items-center gap-3 mb-5">
+            <section class="mt-10 md:mt-12 border-t border-slate-700/50 pt-6 w-full lg:w-[calc(100vw-3rem-6px)]" aria-label="Media files">
+                <div class="flex w-full min-w-0 items-center gap-3 mb-5">
                     <div id="season-dropdown-container"
                         class="relative flex min-w-0 max-w-[45%] shrink-0 items-center border-r border-slate-700 pr-3 pb-2 empty:hidden">
                     </div>
                     <div id="library-torrent-select" role="group" aria-label="Source"
-                        class="hidden draggable-row flex min-w-0 flex-1 items-center gap-2 overflow-x-auto custom-scrollbar overscroll-x-contain pb-2 cursor-grab active:cursor-grabbing select-none lg:w-[calc(100vw-3rem)] lg:max-w-none lg:flex-none">
+                        class="hidden draggable-row flex min-w-0 flex-1 items-center gap-2 overflow-x-auto custom-scrollbar overscroll-x-contain pb-2 cursor-grab active:cursor-grabbing select-none">
                     </div>
                 </div>
                 <div id="picker-source-details" role="group" aria-label="Source details"
                     class="mb-6 flex min-w-0 flex-wrap items-center gap-2 empty:hidden"></div>
                 <div id="picker-list"
-                    class="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4 auto-rows-max content-start lg:w-[calc(100vw-3rem)]">
+                    class="grid w-full grid-cols-1 md:grid-cols-3 gap-3 md:gap-4 auto-rows-max content-start">
                 </div>
             </section>
         </div>
@@ -1581,7 +1581,7 @@
                     Queue row
                 </button>
             </div>
-            <div class="picker-episode-row draggable-row custom-scrollbar flex w-full min-w-0 items-start gap-4 overflow-x-auto overscroll-x-contain px-1 py-3 cursor-grab active:cursor-grabbing rounded-lg"
+            <div class="picker-episode-row draggable-row custom-scrollbar flex w-full min-w-0 items-end gap-4 overflow-x-auto overscroll-x-contain px-1 py-3 cursor-grab active:cursor-grabbing rounded-lg"
                 tabindex="-1" role="list" aria-label="Files and episodes">
             </div>
         </section>
@@ -1766,28 +1766,26 @@
                     </div>
 
                     <div id="media-action"
-                        class="flex flex-wrap justify-center md:justify-start gap-4 mt-8 w-full max-w-4xl">
-                        <button id="add-library-btn"
-                            class="bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 text-white px-8 py-3.5 rounded-xl font-bold text-lg flex items-center gap-2 hover:shadow-[0_8px_18px_rgba(37,99,235,0.2)]">
-                            <svg class="w-6 h-6 -rotate-90 fill-current" viewBox="0 0 24 24">
-                                <use href="#icon-arrow"></use>
-                            </svg>
+                        class="flex flex-wrap items-center justify-center md:justify-start gap-4 mt-8 w-full max-w-4xl">
+                        <button id="add-library-btn" type="button"
+                            class="inline-flex min-h-12 flex-none cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-3 text-[18px] font-medium leading-5 tracking-normal antialiased shadow-lg shadow-black/10 active:scale-[0.98] sm:px-5">
                             <span id="add-library-label">Play</span>
                         </button>
 
                         <div id="detail-watchlist-dropdown" class="relative inline-flex">
-                            <button id="btn-add-watchlist" type="button" title="Save to Watchlist"
-                                aria-label="Save to Watchlist" aria-expanded="false" aria-haspopup="menu"
+                            <button id="btn-add-watchlist" type="button" aria-expanded="false" aria-haspopup="menu"
                                 aria-controls="detail-watchlist-menu"
-                                class="bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white px-5 py-3.5 rounded-xl border border-slate-700/50 shadow-lg backdrop-blur transition-all group flex items-center justify-center">
-                                <svg class="w-6 h-6 group-hover:scale-110 transition-transform duration-200" fill="none"
-                                    stroke="currentColor" viewBox="0 0 24 24">
-                                    <use href="#icon-save"></use>
+                                class="inline-flex min-h-12 flex-none cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-3 text-[15px] font-medium leading-5 tracking-normal antialiased shadow-lg shadow-black/10 active:scale-[0.98] sm:px-5">
+                                <span>Add to watchlist</span>
+                                <svg id="detail-watchlist-chevron"
+                                    class="season-dropdown-icon h-4 w-4 shrink-0 transition-transform duration-200"
+                                    aria-hidden="true" focusable="false" fill="none" stroke="currentColor">
+                                    <use href="#icon-arrow"></use>
                                 </svg>
                             </button>
 
                             <div id="detail-watchlist-menu" role="menu" aria-labelledby="btn-add-watchlist"
-                                class="hidden custom-scrollbar absolute right-0 md:left-0 md:right-auto top-full z-50 mt-2 w-56 max-w-[calc(100vw-2rem)] max-h-60 overflow-y-auto rounded-xl border border-slate-700 bg-slate-900/95 p-1.5 shadow-2xl backdrop-blur-xl">
+                                class="hidden custom-scrollbar absolute left-0 top-full z-50 mt-1.5 min-w-full w-max max-w-xs max-h-60 overflow-y-auto rounded-xl border border-slate-700 bg-slate-800/95 p-1 shadow-xl backdrop-blur-xl">
                                 <!-- Watchlist buttons injected here -->
                             </div>
                         </div>
@@ -1801,28 +1799,22 @@
                 <div class="tv-controls-container flex flex-col w-full">
 
                     <!-- Season Dropdown -->
-                    <div class="tmdb-season-wrapper relative w-fit max-w-full mb-3 z-40">
-                        <button id="season-dropdown-btn"
-                            class="w-full bg-slate-800/80 backdrop-blur text-white px-3 py-2 rounded-lg border border-slate-700 outline-none hover:border-blue-500 shadow shadow-black/20 font-semibold flex justify-between items-center gap-4 text-left group transition-colors">
-                            <span id="season-dropdown-text" class="text-sm break-words">Season 1</span>
-                            <svg id="season-dropdown-chevron"
-                                class="w-6 h-6 text-slate-400 group-hover:text-white flex-shrink-0 transition-transform duration-200"
-                                fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M19 9l-7 7-7-7"></path>
-                            </svg>
-                        </button>
-
-                        <div id="season-dropdown-menu"
-                            class="hidden custom-scrollbar absolute top-full left-0 min-w-full mt-1.5 bg-slate-800/95 backdrop-blur-xl border border-slate-700 rounded-lg shadow-xl overflow-x-hidden max-h-60 overflow-y-auto z-50 break-words whitespace-normal">
-                            <!-- Season buttons will be injected here -->
-                        </div>
+                    <div id="tmdb-season-wrapper" class="relative mb-5 flex items-center px-3">
+                        <select id="tmdb-season-select" aria-label="Select Season"
+                            class="inline-flex min-h-11 cursor-pointer items-center justify-between gap-3 whitespace-nowrap rounded-xl bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-200 shadow-lg shadow-black/10 transition-colors hover:bg-slate-700 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-slate-800 disabled:hover:text-slate-200">
+                            <button>
+                                <selectedcontent></selectedcontent>
+                                <svg class="season-dropdown-icon h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200"
+                                    aria-hidden="true" focusable="false" fill="none" stroke="currentColor">
+                                    <use href="#icon-arrow"></use>
+                                </svg>
+                            </button>
+                        </select>
                     </div>
 
                     <!-- Episode List -->
                     <div id="episode-list-container"
-                        class="draggable-row custom-scrollbar flex gap-4 overflow-x-auto py-3 px-3 w-full relative z-0">
-                        <!-- Episode cards will be injected here -->
+                        class="draggable-row custom-scrollbar flex items-end gap-4 overflow-x-auto py-3 px-3 w-full relative z-0">
                     </div>
 
                 </div>

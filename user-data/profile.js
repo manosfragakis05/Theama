@@ -13,6 +13,9 @@ import {
     closeEditListModal,
     setEditListDeleting
 } from './profile-renderer.js';
+import { loadAppLibrary } from '../pages/app-library.js';
+import { emitStremioLibraryEvent } from '../user-addons/stremio-events.js';
+import { deleteCachedTorrents, deleteSavedEpisodeUrls } from '../utils/torrent-cach.js';
 
 //#region Data
 
@@ -468,6 +471,27 @@ export function openEditListModal(list) {
             setEditListDeleting(false);
         }
     });
+}
+
+export async function getWatchlistIdsForMedia(mediaObject) {
+    const userId = appState.currentUser?.id;
+    if (!userId || !mediaObject) return new Set();
+
+    const ids = [mediaObject.tmdbId, mediaObject.id, mediaObject.imdbId]
+        .filter(v => v != null)
+        .map(String);
+    if (!ids.length) return new Set();
+
+    // One query returns every list_id that contains this media
+    const { data, error } = await supabase
+        .from('list_items')
+        .select('list_id')
+        .in('media_id', ids);
+
+    const savedListIds = new Set(data?.map(row => String(row.list_id)));
+    if (error) return new Set();
+
+    return savedListIds;
 }
 
 export { syncLocalFavouritesToCloud };

@@ -82,13 +82,13 @@ export async function upsertWatchProgress(positionSeconds, durationSeconds, medi
     }
 }
 
-export async function fetchWatchProgress(tmdbId, userId) {
+export async function fetchWatchProgress(tmdbId, type, userId) {
     if (!tmdbId || !userId) return null;
     try {
         const { data, error } = await supabase.from('watch_progress')
             .select('watched_counts,current_episode,position_seconds,duration_seconds')
             .eq('user_id', userId)
-            .eq('media_type', 'tv')
+            .eq('media_type', type)
             .eq('tmdb_id', tmdbId)
             .maybeSingle();
         if (error) throw error;
