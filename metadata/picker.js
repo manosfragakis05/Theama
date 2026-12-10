@@ -38,7 +38,7 @@ let activePickerContext = null;
 export async function openPicker(libraryData, tmdbId, title, source = 'app-library') {
     const generation = ++pickerGeneration;
     activePickerContext = { libraryData, tmdbId, title, source, resolvedTmdbId: null, cleanName: title || '' };
-    
+
     const userId = appState.currentUser?.id;
 
     closeEpisodeMenus();
@@ -67,7 +67,23 @@ export async function openPicker(libraryData, tmdbId, title, source = 'app-libra
     const torrents = libraryData?.torrents || [];
     const lookupId = libraryData?.id || tmdbId;
 
+    // Inside openPicker() in picker.js (replaces `picker.classList.remove('hidden');`)
+    const wasHidden = picker.classList.contains('hidden');
     picker.classList.remove('hidden');
+    if (wasHidden) {
+        picker.scrollTop = 0;
+        picker.classList.add('translate-y-full');
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                if (generation === pickerGeneration) {
+                    picker.classList.remove('translate-y-full');
+                }
+            });
+        });
+    } else {
+        picker.classList.remove('translate-y-full');
+    }
+
     list.innerHTML = `<div class="col-span-full flex justify-center p-10">...Loading Spinner...</div>`;
 
     if (!lookupId) {
@@ -114,13 +130,24 @@ export async function openPicker(libraryData, tmdbId, title, source = 'app-libra
     await renderWatchlistDropdown({ ...formattedMetadata, ...libraryData, tmdbId: resolvedTmdbId }, source, generation);
 }
 
+// Replace closePicker() in picker.js
 export function closePicker() {
-    pickerGeneration++;
+    const closingGeneration = ++pickerGeneration;
     activePickerContext = null;
-    
     closeEpisodeMenus();
     pickerHeaderListeners?.abort();
-    document.getElementById('file-picker').classList.add('hidden');
+
+    const picker = document.getElementById('file-picker');
+    if (!picker || picker.classList.contains('hidden')) return;
+
+    picker.classList.add('translate-y-full');
+    picker.addEventListener('transitionend', function hideAfterAnimate(e) {
+        if (e.target !== picker) return;
+        picker.removeEventListener('transitionend', hideAfterAnimate);
+        if (closingGeneration === pickerGeneration) {
+            picker.classList.add('hidden');
+        }
+    });
 }
 //#endregion
 
@@ -1640,9 +1667,13 @@ function renderPickerView(
 
         if (scrollToActive) {
             const activeCard = listElement.querySelector('[data-active-episode="true"]');
-            if (activeCard) {
+            const row = activeCard?.closest('.picker-episode-row');
+            if (activeCard && row) {
                 requestAnimationFrame(() => {
-                    activeCard.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                    const rowRect = row.getBoundingClientRect();
+                    const cardRect = activeCard.getBoundingClientRect();
+                    const targetLeft = row.scrollLeft + (cardRect.left - rowRect.left) - (row.clientWidth - cardRect.width) / 2;
+                    row.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
                 });
             }
         }
