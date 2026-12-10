@@ -413,10 +413,6 @@ function renderItem(item) {
             await deleteFromTorbox(t.id, event, t.torboxType);
             return;
         }
-        // Handle Card Click (Play/Open)
-        if (appState.clickCooldown) { showToast("Please wait a moment."); return; }
-        appState.clickCooldown = true;
-        setTimeout(() => appState.clickCooldown = false, 2000);
 
         // A card can be clicked before its observed metadata request finishes.
         if (!item.tmdbId) {

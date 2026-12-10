@@ -1,5 +1,6 @@
 /**
  * ===================================
+ * app-library.js
  * Keep track of media added in Theama
  * ===================================
  */
@@ -11,8 +12,25 @@ import { createLibraryCard } from './library-renderer.js';
 import { openPicker } from '../metadata/picker.js';
 import { getTorrentObjectFromHash } from '../utils/streams.js';
 import { emitStremioLibraryEvent } from '../user-addons/stremio-events.js';
-import { deleteCachedTorrents, deleteSavedEpisodeUrls, getCachedTorrents, getSavedEpisodeUrls, saveCachedTorrents, saveSavedEpisodeUrl } from '../utils/torrent-cach.js';
+import {
+    buildSourceFingerprint,
+    deleteCachedMediaFolder,
+    getCachedMediaFolder,
+    removeCachedSource,
+    saveCachedMediaFolder,
+    saveSavedEpisodeUrl
+} from '../utils/media-cache.js';
 
+const HTTP_URL_FILTER = 'added_hash.ilike.http://%,added_hash.ilike.https://%';
+
+function getLookupIds(media) {
+    const mainId = media.id || media.mediaIds?.[0];
+    return [...new Set([
+        mainId,
+        ...(media.mediaIds || []),
+        media.tmdb_id != null ? `tmdb:${media.tmdb_id}` : null
+    ].filter(Boolean).map(String))];
+}
 
 //#region Manage Library
 export async function addToGlobalMedia(mediaData) {
@@ -38,18 +56,17 @@ export async function linkHashToMedia(mediaData, sourceKey = null) {
     if (!appState.currentUser || typeof sourceKey !== 'string' || !sourceKey) return;
     const userId = appState.currentUser.id;
 
-    let sourceEpisode = "";
+    let sourceEpisode = '';
     if (mediaData.activeEpisode != null && mediaData.activeSeason != null) {
         sourceEpisode = `${mediaData.activeSeason}:${mediaData.activeEpisode}`;
     }
 
-    if (typeof sourceKey === 'string' && /^https?:\/\//i.test(sourceKey)) {
-        const urlFilter = 'added_hash.ilike.http://%,added_hash.ilike.https://%';
+    if (/^https?:\/\//i.test(sourceKey)) {
         const { data: urls, error: readError } = await supabase.from('added_sources')
             .select('added_hash')
             .eq('user_id', userId)
             .eq('media_id', mediaData.id)
-            .or(urlFilter)
+            .or(HTTP_URL_FILTER)
             .order('created_at', { ascending: false });
         if (readError) throw readError;
 
@@ -61,7 +78,7 @@ export async function linkHashToMedia(mediaData, sourceKey = null) {
                 .eq('user_id', userId)
                 .eq('media_id', mediaData.id)
                 .eq('added_hash', existing.added_hash)
-                .or(urlFilter)
+                .or(HTTP_URL_FILTER)
             : await supabase.from('added_sources').insert({
                 user_id: userId, media_id: mediaData.id, ...source
             });
@@ -72,19 +89,19 @@ export async function linkHashToMedia(mediaData, sourceKey = null) {
             const { error: cleanupError } = await supabase.from('added_sources').delete()
                 .eq('user_id', userId)
                 .eq('media_id', mediaData.id)
-                .or(urlFilter)
+                .or(HTTP_URL_FILTER)
                 .neq('added_hash', sourceKey);
             if (cleanupError) throw cleanupError;
         }
         return;
     }
 
-    // Link the source hash or URL to the global media item.
+    // Link the source hash to the global media item.
     const { error } = await supabase.from('added_sources').insert({
         user_id: userId,
         media_id: mediaData.id,
         added_hash: sourceKey,
-        source_episode: sourceEpisode ? sourceEpisode : null
+        source_episode: sourceEpisode || null
     });
 
     if (error?.code === '23505' && sourceKey) {
@@ -115,7 +132,6 @@ export async function addToAppLibrary(item, sourceKey) {
     const userId = appState.currentUser?.id;
     if (!userId) throw new Error('Sign in to add cloud items to your library.');
 
-    // Existing check
     if (await isMediaInAppLibrary(mediaData, sourceKey)) {
         showToast(`${mediaData.title} is already in your library.`, 'info');
         return false;
@@ -179,15 +195,10 @@ async function removeFromAppLibrary(mediaIds, { message = 'Remove this media and
             .in('media_id', mediaIds);
         if (error) throw error;
         if (userId !== appState.currentUser?.id) return;
-        try {
-            await Promise.all([
-                deleteCachedTorrents(mediaIds),
-                deleteSavedEpisodeUrls(userId, mediaIds)
-            ]);
-            emitStremioLibraryEvent(mediaIds[0], 'libraryRemove');
-        } catch (error) {
-            console.warn('Could not clear local library URLs:', error);
-        }
+
+        await deleteCachedMediaFolder(userId, mediaIds);
+        emitStremioLibraryEvent(mediaIds[0], 'libraryRemove');
+
         await loadAppLibrary();
         showToast('Removed from your library.', 'success');
     } catch (error) {
@@ -195,7 +206,6 @@ async function removeFromAppLibrary(mediaIds, { message = 'Remove this media and
     }
 }
 
-// Remove single sources
 export async function removeSourceFromAppLibrary(
     mediaIds,
     source,
@@ -205,27 +215,29 @@ export async function removeSourceFromAppLibrary(
 
     try {
         if (source.sourceType === 'url') {
-            await deleteSavedEpisodeUrls(userId, mediaIds);
             const { error } = await supabase.from('added_sources')
                 .delete()
                 .eq('user_id', userId)
                 .in('media_id', mediaIds)
-                .is('added_hash', null);
+                .or(HTTP_URL_FILTER);
             if (error) throw error;
+
+            await removeCachedSource(userId, mediaIds, { removeUrls: true });
         } else {
             let query = supabase.from('added_sources')
                 .delete()
                 .eq('user_id', userId)
                 .in('media_id', mediaIds);
 
-            if (source.hash) {
-                query = query.eq('added_hash', source.hash);
-            } else if (source.id != null) {
-                query = query.eq('added_hash', source.id);
+            const hash = source.hash || (source.id != null ? String(source.id) : '');
+            if (hash) {
+                query = query.eq('added_hash', hash);
             }
 
             const { error } = await query;
             if (error) throw error;
+
+            await removeCachedSource(userId, mediaIds, { hash: source.hash || null });
         }
 
         if (userId !== appState.currentUser?.id) return false;
@@ -236,14 +248,7 @@ export async function removeSourceFromAppLibrary(
             .in('media_id', mediaIds);
 
         if (!countError && count === 0) {
-            try {
-                await Promise.all([
-                    deleteCachedTorrents(mediaIds),
-                    deleteSavedEpisodeUrls(userId, mediaIds)
-                ]);
-            } catch (error) {
-                console.warn('Could not clear local library data:', error);
-            }
+            await deleteCachedMediaFolder(userId, mediaIds);
         }
 
         await loadAppLibrary();
@@ -272,7 +277,6 @@ export function searchAppLibrary() {
     info.classList.toggle('hidden', visible > 0);
 }
 
-let appLibraryRequestId = 0;
 let appLibraryDirty = false;
 
 export function markAppLibraryDirty() {
@@ -297,6 +301,7 @@ export async function loadAppLibrary() {
     if (!userId) return;
 
     try {
+        appLibraryDirty = false;
         const items = await fetchAppLibraryData();
         if (userId !== appState.currentUser?.id) return;
         renderAppLibrary(items);
@@ -386,13 +391,15 @@ export function renderAppLibrary(items) {
         const hashes = media.sources.filter(source => source.hash);
         const url = media.sources.find(source => source.url)?.url;
 
+        const lookupIds = getLookupIds(media);
+        const mainMediaId = lookupIds[0];
         const mediaIds = media.mediaIds || [media.id];
         const mediaText = media.media_type === 'tv' ? 'Series' : 'Movie';
 
         const card = createLibraryCard(
             media.title || 'Untitled movie',
             media.poster_path,
-            mediaText,
+            mediaText
         );
 
         let busy = false;
@@ -402,75 +409,113 @@ export function renderAppLibrary(items) {
             if (busy || userId !== appState.currentUser?.id) return;
 
             if (action === 'delete') {
-                await removeFromAppLibrary(mediaIds, { userId });
+                await removeFromAppLibrary(lookupIds, { userId });
                 return;
             }
             if (action === 'download' && url) return;
-            if (!action && appState.clickCooldown) {
-                showToast('Please wait a moment.');
-                return;
-            }
-            if (!action) {
-                appState.clickCooldown = true;
-                setTimeout(() => appState.clickCooldown = false, 2000);
-            }
 
             busy = true;
             card.style.opacity = '0.5';
 
-            // Normal click
             try {
-                let libraryData = {};
+                const cachedFolder = await getCachedMediaFolder(userId, lookupIds);
+                const savedUrls = {
+                    ...(cachedFolder?.sources?.savedUrls || {}),
+                    ...media.sourceEpisode
+                };
+                const currentFingerprint = buildSourceFingerprint({
+                    hashes: hashes.map(s => s.hash),
+                    sourceEpisodes: media.sourceEpisode,
+                    savedUrls,
+                    baseUrl: media.base_url
+                });
 
-                const mainMediaId = media.id || mediaIds[0];
-                libraryData.id = mainMediaId;
+                const isCacheHit = Boolean(
+                    cachedFolder?.pickerData
+                    && cachedFolder?.formattedMetadata
+                    && cachedFolder.sourceFingerprint === currentFingerprint
+                );
 
-                libraryData.type = media.media_type;
-                libraryData.baseUrl = media?.base_url;
-                libraryData.poster = media?.poster_path;
+                let torrents = [];
+                let activeFolder = cachedFolder;
 
-                // Local url/episode saves
-                const savedMedia = await getSavedEpisodeUrls(userId, mediaIds);
-                if (Object.keys(savedMedia).length) {
-                    libraryData.savedEpisodes = savedMedia;
-                }
-
-                // URL ONLY SUPABASE EPISODES
-                libraryData.sourceEpisodes = media.sourceEpisode;
-
-                if (hashes.length > 0) {
-                    const cachedMap = await getCachedTorrents(mediaIds);
-                    const cachedTorrents = [];
+                if (isCacheHit) {
+                    const cachedByHash = cachedFolder.sources?.torrentsByHash || {};
+                    torrents = hashes
+                        .map(s => cachedByHash[s.hash.trim().toLowerCase()])
+                        .filter(Boolean);
+                } else if (hashes.length > 0) {
+                    const cachedByHash = cachedFolder?.sources?.torrentsByHash || {};
+                    const nextTorrentsByHash = {};
                     const missingHashes = [];
 
                     for (const source of hashes) {
                         const normalized = source.hash.trim().toLowerCase();
-                        const hit = cachedMap.get(normalized);
-                        if (hit) cachedTorrents.push(hit);
-                        else missingHashes.push(source.hash);
+                        const hit = cachedByHash[normalized];
+                        if (hit) {
+                            nextTorrentsByHash[normalized] = hit;
+                            torrents.push(hit);
+                        } else {
+                            missingHashes.push(source.hash);
+                        }
                     }
 
-                    let fetchedTorrents = [];
                     if (missingHashes.length > 0) {
                         const results = await Promise.allSettled(
                             missingHashes.map(hash => getTorrentObjectFromHash(hash))
                         );
-                        fetchedTorrents = results
-                            .filter(r => r.status === 'fulfilled')
-                            .map(r => r.value);
-
-                        // Persist newly fetched objects under the main media_id
-                        await saveCachedTorrents(mainMediaId, fetchedTorrents);
+                        for (const result of results) {
+                            if (result.status !== 'fulfilled' || !result.value) continue;
+                            const torrent = result.value;
+                            const normalized = typeof torrent.hash === 'string' ? torrent.hash.trim().toLowerCase() : '';
+                            if (normalized) nextTorrentsByHash[normalized] = torrent;
+                            torrents.push(torrent);
+                        }
                     }
 
-                    libraryData.torrents = [...cachedTorrents, ...fetchedTorrents];
+                    activeFolder = await saveCachedMediaFolder(userId, lookupIds, {
+                        replaceSources: true,
+                        torrentsByHash: nextTorrentsByHash,
+                        savedUrls,
+                        tmdbId: media.tmdb_id ?? null,
+                        mediaType: media.media_type ?? null,
+                        sourceFingerprint: '',
+                        pickerData: null
+                    });
+                } else if (cachedFolder || Object.keys(savedUrls).length > 0) {
+                    activeFolder = await saveCachedMediaFolder(userId, lookupIds, {
+                        replaceSources: true,
+                        torrentsByHash: {},
+                        savedUrls,
+                        tmdbId: media.tmdb_id ?? null,
+                        mediaType: media.media_type ?? null,
+                        sourceFingerprint: '',
+                        pickerData: null
+                    });
                 }
 
                 if (userId !== appState.currentUser?.id) return;
-                const failedCount = hashes.length - (libraryData.torrents?.length || 0);
-                if (failedCount) {
+
+                const failedCount = hashes.length - torrents.length;
+                if (failedCount > 0) {
                     showToast(`${failedCount} torrent source${failedCount === 1 ? '' : 's'} could not be loaded.`, 'info');
                 }
+
+                const libraryData = {
+                    id: mainMediaId,
+                    lookupIds,
+                    mediaIds,
+                    type: media.media_type,
+                    baseUrl: media.base_url,
+                    poster: media.poster_path,
+                    sourceEpisodes: media.sourceEpisode,
+                    ...(Object.keys(savedUrls).length ? { savedEpisodes: savedUrls } : {}),
+                    ...(hashes.length > 0 ? { torrents } : {}),
+                    cachedFolder: activeFolder,
+                    sourceFingerprint: currentFingerprint,
+                    isCacheHit,
+                    hasMissingSources: failedCount > 0
+                };
 
                 await openPicker(
                     libraryData,
