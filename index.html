@@ -2093,29 +2093,6 @@
         </div>
     </dialog>
 
-    <div id="watchlist-picker-modal"
-        class="hidden fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6">
-        <div
-            class="bg-slate-800 rounded-2xl w-full max-w-sm flex flex-col border border-slate-700 shadow-2xl max-h-[85dvh] overflow-hidden">
-
-            <div class="flex items-center justify-between p-4 border-b border-slate-700 bg-slate-800/50 shrink-0">
-                <h3 class="font-bold text-lg text-white truncate pr-4">Save to Watchlist</h3>
-                <button onclick="document.getElementById('watchlist-picker-modal').classList.add('hidden')"
-                    class="text-slate-400 hover:text-white bg-slate-700/30 hover:bg-slate-700 p-2 rounded-full transition-colors shrink-0 outline-none">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12">
-                        </path>
-                    </svg>
-                </button>
-            </div>
-
-            <div id="watchlist-options-container"
-                class="flex-1 overflow-y-auto p-4 flex flex-col gap-3 bg-slate-900/50 custom-scrollbar overscroll-contain">
-                <!-- Options injected here -->
-            </div>
-        </div>
-    </div>
-
     <template id="watchlist-row-template">
         <div class="watchlist-section">
 

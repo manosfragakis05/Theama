@@ -45,7 +45,6 @@ import {
     renderPersonalProfile,
     syncLocalFavouritesToCloud,
     createNewList,
-    openWatchlists
 } from './user-data/profile.js';
 import { renderFriendsSidebar, renderProfileFriends, renderPublicProfile, setFollowButton } from './user-data/profile-renderer.js';
 

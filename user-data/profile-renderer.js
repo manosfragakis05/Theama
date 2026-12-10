@@ -273,61 +273,6 @@ export function renderProfileFriends(friendsList) {
     }
 }
 
-export function renderWatchlistPicker(customLists, favList, isLoggedIn, onSelect) {
-    const modal = document.getElementById('watchlist-picker-modal');
-    const container = document.getElementById('watchlist-options-container');
-    if (!modal || !container) return;
-
-    container.innerHTML = '';
-    const favBtn = document.createElement('button');
-    favBtn.className = 'flex items-center justify-between p-3 rounded-xl bg-slate-800 hover:bg-red-600/20 border border-slate-700 hover:border-red-500 transition text-left group shrink-0';
-    favBtn.innerHTML = `
-        <div class="flex items-center gap-4">
-            <div class="w-12 h-12 bg-red-500/10 border border-red-500/20 rounded-lg flex items-center justify-center text-red-500 group-hover:text-white group-hover:bg-red-500 transition shadow-sm font-black text-xl">
-                <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
-            </div>
-            <div class="overflow-hidden">
-                <div class="font-bold text-white group-hover:text-red-400 transition truncate">Favourites</div>
-                <div class="text-[10px] text-slate-400 flex items-center mt-0.5 uppercase tracking-wider font-bold">
-                    ${isLoggedIn ? 'Saved to Cloud (Private)' : 'Saved to Device'}
-                </div>
-            </div>
-        </div>
-    `;
-    favBtn.addEventListener('click', () => onSelect(favList));
-    container.appendChild(favBtn);
-
-    if (customLists.length > 0) {
-        const divider = document.createElement('div');
-        divider.className = 'h-px bg-slate-800 my-1';
-        container.appendChild(divider);
-
-        customLists.forEach(list => {
-            const listBtn = document.createElement('button');
-            listBtn.className = 'flex items-center justify-between p-3 rounded-xl bg-slate-800 hover:bg-emerald-600/20 border border-slate-700 hover:border-emerald-500 transition text-left group shrink-0';
-            listBtn.innerHTML = `
-                <div class="flex items-center gap-4">
-                    <div class="w-12 h-12 bg-slate-700 group-hover:bg-emerald-600 rounded-lg flex items-center justify-center text-slate-300 group-hover:text-white transition shadow-sm font-black text-xl uppercase" data-list-icon></div>
-                    <div class="overflow-hidden">
-                        <div class="font-bold text-white group-hover:text-emerald-400 transition truncate max-w-[160px]" data-list-name></div>
-                        <div class="text-[10px] text-slate-400 flex items-center mt-0.5 uppercase tracking-wider font-bold" data-list-privacy></div>
-                    </div>
-                </div>
-            `;
-            listBtn.querySelector('[data-list-icon]').textContent = list.name.charAt(0);
-            listBtn.querySelector('[data-list-name]').textContent = list.name;
-            listBtn.querySelector('[data-list-privacy]').textContent = list.is_private ? 'Private List' : 'Public List';
-            listBtn.addEventListener('click', () => onSelect(list));
-            container.appendChild(listBtn);
-        });
-    }
-    modal.classList.remove('hidden');
-}
-
-export function closeWatchlistPicker() {
-    document.getElementById('watchlist-picker-modal')?.classList.add('hidden');
-}
-
 export function getNewListInput() {
     const nameInput = document.getElementById('new-list-input');
     const privateToggle = document.getElementById('new-list-private');

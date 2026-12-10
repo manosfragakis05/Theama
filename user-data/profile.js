@@ -4,8 +4,6 @@ import { mediaStore, openMasterDetail } from '../api.js';
 import {
     renderAllWatchlists,
     renderMediaCards,
-    renderWatchlistPicker,
-    closeWatchlistPicker,
     showPersonalProfile,
     getNewListInput,
     clearNewListInput,
@@ -13,9 +11,6 @@ import {
     closeEditListModal,
     setEditListDeleting
 } from './profile-renderer.js';
-import { loadAppLibrary } from '../pages/app-library.js';
-import { emitStremioLibraryEvent } from '../user-addons/stremio-events.js';
-import { deleteCachedTorrents, deleteSavedEpisodeUrls } from '../utils/torrent-cach.js';
 
 //#region Data
 
@@ -44,7 +39,7 @@ async function getFavouritesList() {
     }
 
     // 2. Authenticated: Safely check for existing Favourites
-    const { data, error } = await supabase
+    const { data } = await supabase
         .from('lists')
         .select('*')
         .eq('user_id', appState.currentUser.id)
@@ -311,15 +306,6 @@ export async function getAllWatchlists() {
     return favouritesList ? [...customLists, favouritesList] : [...customLists];
 }
 
-
-export async function openWatchlists() {
-    const [customLists, favList] = await Promise.all([
-        getAvailableCustomLists(),
-        getFavouritesList()
-    ]);
-    renderWatchlistPicker(customLists, favList, Boolean(appState.currentUser), addToWatchlist);
-}
-
 // Create list popup
 export async function createNewList() {
     const input = getNewListInput();
@@ -391,9 +377,6 @@ export async function addToWatchlist(list, mediaData) {
             showToast(`This is already in ${list.name}.`, "info");
         } else if (result.status === 'success') {
             showToast(`Added ${mediaData.title} to ${list.name}!`, "success");
-            closeWatchlistPicker();
-
-            await renderPersonalProfile();
         }
     } catch (err) {
         console.error("Unexpected error saving media:", err);
