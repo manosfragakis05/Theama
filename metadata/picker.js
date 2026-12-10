@@ -25,17 +25,20 @@ import {
     getActiveDownloadKey
 } from '../streaming/download.js';
 import { addToWatchlist, getAllWatchlists, getWatchlistIdsForMedia } from '../user-data/profile.js';
-import { addToAppLibrary, isMediaInAppLibrary } from '../pages/app-library.js';
+import { addToAppLibrary, isMediaInAppLibrary, removeSourceFromAppLibrary } from '../pages/app-library.js';
 
 const MERGED_SOURCE = 'merged';
 const VIDEO_EXT_REGEX = /\.(mkv|mp4|avi|mov)$/i;
 
 let pickerGeneration = 0;
 let pickerHeaderListeners = null;
+let activePickerContext = null;
 
 //#region Open & Close
 export async function openPicker(libraryData, tmdbId, title, source = 'app-library') {
     const generation = ++pickerGeneration;
+    activePickerContext = { libraryData, tmdbId, title, source, resolvedTmdbId: null, cleanName: title || '' };
+    
     const userId = appState.currentUser?.id;
 
     closeEpisodeMenus();
@@ -96,6 +99,8 @@ export async function openPicker(libraryData, tmdbId, title, source = 'app-libra
     const groups = await loadEpisodeGroups(mergePickerGroups(torrentGroups, urlGroups), seasonData);
 
     if (generation !== pickerGeneration || userId !== appState.currentUser?.id) return;
+    activePickerContext.resolvedTmdbId = resolvedTmdbId;
+    activePickerContext.cleanName = cleanName;
 
     const fallbackImage = torrents.map(t => document.getElementById(`img-${t.id}`)?.src).find(Boolean) || '';
     const pickerData = preparePickerGroups(groups, {
@@ -111,6 +116,8 @@ export async function openPicker(libraryData, tmdbId, title, source = 'app-libra
 
 export function closePicker() {
     pickerGeneration++;
+    activePickerContext = null;
+    
     closeEpisodeMenus();
     pickerHeaderListeners?.abort();
     document.getElementById('file-picker').classList.add('hidden');
@@ -790,13 +797,14 @@ function createPickerSourceSelector(sources, label) {
         label,
         value: sources.size === 1 ? sources.keys().next().value : MERGED_SOURCE,
         options: [
-            ...(sources.size > 1 ? [{ value: MERGED_SOURCE, label: 'All sources (merged)', sourceData: null }] : []),
+            ...(sources.size > 1 ? [{ value: MERGED_SOURCE, label: 'All sources (merged)', sourceData: null, rawSource: null }] : []),
             ...[...sources].map(([sourceKey, source], index) => ({
                 value: sourceKey,
                 label: labels.indexOf(labels[index]) !== labels.lastIndexOf(labels[index])
                     ? `${labels[index]} — Source ${index + 1}`
                     : labels[index],
-                sourceData: source.sourceType === 'url' || !source.name ? null : customParser(source.name)
+                sourceData: source.sourceType === 'url' || !source.name ? null : customParser(source.name),
+                rawSource: source
             }))
         ]
     };
@@ -1589,26 +1597,40 @@ function renderPickerView(
 
         if (sourceSelector) {
             sourceContainer.setAttribute('aria-label', sourceSelector.label);
-            for (const source of sourceSelector.options) {
-                const button = document.createElement('button');
-                button.type = 'button';
-                button.value = source.value;
-                button.textContent = source.label;
-                button.title = source.label;
-                button.setAttribute('aria-pressed', String(source.value === sourceSelector.value));
-                button.className = 'min-h-11 max-w-[min(80vw,32rem)] shrink-0 truncate rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-300 transition-colors hover:border-slate-500 hover:text-white aria-pressed:border-blue-500 aria-pressed:bg-blue-500/15 aria-pressed:text-blue-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400';
+            const optionTemplate = document.getElementById('picker-source-option-template').content.firstElementChild;
+            const allowRemove = activePickerContext?.source === 'app-library';
 
-                button.addEventListener('click', () => {
+            for (const source of sourceSelector.options) {
+                const item = optionTemplate.cloneNode(true);
+                const selectBtn = item.querySelector('[data-action="select-source"]');
+                const removeBtn = item.querySelector('[data-action="remove-source"]');
+
+                selectBtn.value = source.value;
+                selectBtn.textContent = source.label;
+                selectBtn.title = source.label;
+                selectBtn.setAttribute('aria-pressed', String(source.value === sourceSelector.value));
+
+                selectBtn.addEventListener('click', () => {
                     if (source.value === sourceSelector.value) return;
                     const picker = document.getElementById('file-picker');
                     const scrollTop = picker.scrollTop;
                     sourceSelector.onChange(source.value);
                     renderSeason(seasonKey, { scrollToActive: true });
-                    [...sourceContainer.children].find(item => item.value === source.value)?.focus({ preventScroll: true });
+                    [...sourceContainer.querySelectorAll('[data-action="select-source"]')]
+                        .find(btn => btn.value === source.value)
+                        ?.focus({ preventScroll: true });
                     picker.scrollTop = scrollTop;
                 });
 
-                sourceContainer.appendChild(button);
+                if (!allowRemove || source.value === MERGED_SOURCE) {
+                    item.querySelector('[data-source-divider]')?.remove();
+                    removeBtn?.remove();
+                } else if (removeBtn) {
+                    removeBtn.ariaLabel = `Remove ${source.label}`;
+                    removeBtn.addEventListener('click', () => handleRemovePickerSource(source, removeBtn));
+                }
+
+                sourceContainer.appendChild(item);
             }
         }
 
@@ -1659,6 +1681,42 @@ function renderPickerView(
         updatePlayButtonLabel('Play');
         seasonContainer.innerHTML = '';
         listElement.innerHTML = `<div class="col-span-full text-center text-slate-400 py-10">No video files found.</div>`;
+    }
+}
+
+async function handleRemovePickerSource(sourceOption, button) {
+    const ctx = activePickerContext;
+    if (!ctx || !sourceOption?.rawSource) return;
+
+    const mediaIds = [...new Set([ctx.libraryData?.id, ctx.resolvedTmdbId].filter(v => v != null && v !== '').map(String))];
+    if (!mediaIds.length) return;
+
+    button.disabled = true;
+    try {
+        const removed = await removeSourceFromAppLibrary(mediaIds, sourceOption.rawSource);
+        if (!removed) return;
+
+        const nextTorrents = sourceOption.value === 'url'
+            ? (ctx.libraryData?.torrents || [])
+            : (ctx.libraryData?.torrents || []).filter(t => getTorrentKey(t) !== sourceOption.value);
+        const nextSavedEpisodes = sourceOption.value === 'url' ? {} : ctx.libraryData?.savedEpisodes;
+        const hasRemaining = nextTorrents.length > 0
+            || Object.keys(ctx.libraryData?.sourceEpisodes || {}).length > 0
+            || Object.keys(nextSavedEpisodes || {}).length > 0;
+
+        if (!hasRemaining) {
+            closePicker();
+            return;
+        }
+
+        await openPicker(
+            { ...ctx.libraryData, torrents: nextTorrents, savedEpisodes: nextSavedEpisodes },
+            ctx.resolvedTmdbId,
+            ctx.cleanName,
+            ctx.source
+        );
+    } finally {
+        button.disabled = false;
     }
 }
 

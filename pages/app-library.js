@@ -170,7 +170,7 @@ export async function isMediaInAppLibrary(mediaObject, sourceKey = null) {
     return Boolean(data?.length);
 }
 
-async function removeFromAppLibrary(mediaIds, { message = 'Remove this media from your library?', userId = appState.currentUser?.id } = {}) {
+async function removeFromAppLibrary(mediaIds, { message = 'Remove this media and its sources from your library?', userId = appState.currentUser?.id } = {}) {
     if (!userId || userId !== appState.currentUser?.id || !confirm(message)) return;
     try {
         const { error } = await supabase.from('added_sources')
@@ -192,6 +192,66 @@ async function removeFromAppLibrary(mediaIds, { message = 'Remove this media fro
         showToast('Removed from your library.', 'success');
     } catch (error) {
         showToast(error.message || 'Could not remove this media.', 'error');
+    }
+}
+
+// Remove single sources
+export async function removeSourceFromAppLibrary(
+    mediaIds,
+    source,
+    { message = 'Remove this source from your library?', userId = appState.currentUser?.id } = {}
+) {
+    if (!userId || userId !== appState.currentUser?.id || !source || !confirm(message)) return false;
+
+    try {
+        if (source.sourceType === 'url') {
+            await deleteSavedEpisodeUrls(userId, mediaIds);
+            const { error } = await supabase.from('added_sources')
+                .delete()
+                .eq('user_id', userId)
+                .in('media_id', mediaIds)
+                .is('added_hash', null);
+            if (error) throw error;
+        } else {
+            let query = supabase.from('added_sources')
+                .delete()
+                .eq('user_id', userId)
+                .in('media_id', mediaIds);
+
+            if (source.hash) {
+                query = query.eq('added_hash', source.hash);
+            } else if (source.id != null) {
+                query = query.eq('added_hash', source.id);
+            }
+
+            const { error } = await query;
+            if (error) throw error;
+        }
+
+        if (userId !== appState.currentUser?.id) return false;
+
+        const { count, error: countError } = await supabase.from('added_sources')
+            .select('*', { count: 'exact', head: true })
+            .eq('user_id', userId)
+            .in('media_id', mediaIds);
+
+        if (!countError && count === 0) {
+            try {
+                await Promise.all([
+                    deleteCachedTorrents(mediaIds),
+                    deleteSavedEpisodeUrls(userId, mediaIds)
+                ]);
+            } catch (error) {
+                console.warn('Could not clear local library data:', error);
+            }
+        }
+
+        await loadAppLibrary();
+        showToast('Source removed from your library.', 'success');
+        return true;
+    } catch (error) {
+        showToast(error.message || 'Could not remove this source.', 'error');
+        return false;
     }
 }
 //#endregion

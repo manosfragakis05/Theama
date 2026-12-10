@@ -601,7 +601,6 @@ function renderMasterDetailView(mediaObject) {
     const playBtn = document.getElementById('add-library-btn');
     if (playBtn) {
         const label = getLibraryActionLabel();
-        const isPlay = label === 'Play';
 
         document.getElementById('add-library-label').textContent = label;
 
@@ -641,7 +640,7 @@ function renderMasterDetailView(mediaObject) {
     updateField(ui.genre, mediaObject.genre);
     updateField(ui.tagline, mediaObject.tagline);
     updateField(ui.overview, mediaObject.overview);
-    updateField(ui.cast, mediaObject.cast, 'Cast: '); // Adds "Cast: " only if cast exists
+    updateField(ui.cast, mediaObject.cast, 'Cast: ');
 
     // Handle Images normally
     if (ui.poster && mediaObject.poster) {

@@ -1027,7 +1027,27 @@ option {
 }
 
 .picker-episode-card {
-    transition: width 200ms ease-out, background-color 150ms ease;
+    transition: background-color 150ms ease;
+}
+
+.picker-episode-artwork {
+    transform-origin: bottom center;
+    transition: transform 200ms ease-out;
+}
+
+.picker-episode-artwork img {
+    transition: transform 220ms ease-out, opacity 150ms ease;
+}
+
+.picker-episode-card:hover .picker-episode-artwork img,
+.picker-episode-card:focus-within .picker-episode-artwork img {
+    transform: scale(1.04);
+}
+
+.picker-episode-card.is-active-episode .picker-episode-artwork {
+    position: relative;
+    z-index: 10;
+    transform: scale(1.06);
 }
 
 .picker-episode-card.is-active-episode {
@@ -3105,7 +3125,7 @@ option {
         animation: none;
     }
 
-    .picker-episode-artwork img,
+    .picker-episode-artwork,
     .ani-highlight-poster img,
     .ani-highlight-winner {
         transition: none;

@@ -1544,7 +1544,8 @@
                 </div>
             </div>
 
-            <section class="mt-10 md:mt-12 border-t border-slate-700/50 pt-6 w-full lg:w-[calc(100vw-3rem-6px)]" aria-label="Media files">
+            <section class="mt-10 md:mt-12 border-t border-slate-700/50 pt-6 w-full lg:w-[calc(100vw-3rem-6px)]"
+                aria-label="Media files">
                 <div class="flex w-full min-w-0 items-center gap-3 mb-5">
                     <div id="season-dropdown-container"
                         class="relative flex min-w-0 max-w-[45%] shrink-0 items-center border-r border-slate-700 pr-3 pb-2 empty:hidden">
@@ -1561,6 +1562,21 @@
             </section>
         </div>
     </div>
+
+    <template id="picker-source-option-template">
+        <div
+            class="picker-source-option inline-flex min-h-11 max-w-[min(80vw,32rem)] shrink-0 items-center overflow-hidden rounded-xl border border-slate-700 bg-slate-800 transition-colors hover:border-slate-500 has-[[aria-pressed=true]]:border-blue-500 has-[[aria-pressed=true]]:bg-blue-500/15">
+            <button type="button" data-action="select-source" aria-pressed="false"
+                class="picker-source-select min-h-11 min-w-0 flex-1 truncate px-4 py-2 text-left text-sm font-semibold text-slate-300 transition-colors hover:text-white aria-pressed:text-blue-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400"></button>
+            <span data-source-divider aria-hidden="true" class="h-5 w-px shrink-0 bg-slate-700"></span>
+            <button type="button" data-action="remove-source" title="Remove source" aria-label="Remove source"
+                class="picker-source-remove flex h-11 w-10 shrink-0 items-center justify-center text-slate-400 transition-colors hover:bg-red-500/15 hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-400">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" aria-hidden="true">
+                    <use href="#icon-delete"></use>
+                </svg>
+            </button>
+        </div>
+    </template>
 
     <!-- Clones a badge into #picker-source-details; set textContent and the color variables from JavaScript. -->
     <template id="picker-source-badge-template">
@@ -1581,7 +1597,7 @@
                     Queue row
                 </button>
             </div>
-            <div class="picker-episode-row draggable-row custom-scrollbar flex w-full min-w-0 items-end gap-4 overflow-x-auto overscroll-x-contain px-1 py-3 cursor-grab active:cursor-grabbing rounded-lg"
+            <div class="picker-episode-row draggable-row custom-scrollbar flex w-full min-w-0 items-end gap-4 overflow-x-auto overscroll-x-contain px-2.5 pt-5 pb-3 cursor-grab active:cursor-grabbing rounded-lg"
                 tabindex="-1" role="list" aria-label="Files and episodes">
             </div>
         </section>
@@ -1814,7 +1830,8 @@
 
                     <!-- Episode List -->
                     <div id="episode-list-container"
-                        class="draggable-row custom-scrollbar flex items-end gap-4 overflow-x-auto py-3 px-3 w-full relative z-0">
+                        class="draggable-row custom-scrollbar flex items-end gap-4 overflow-x-auto pt-5 pb-3 px-3 w-full relative z-0">
+                        <!-- Episode cards will be injected here -->
                     </div>
 
                 </div>
