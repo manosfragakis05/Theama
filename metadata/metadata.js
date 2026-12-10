@@ -96,7 +96,7 @@ export async function fetchMediaMetadata(id, baseUrl, type) {
             : (type === 'series' ? 'tv' : type);
         const url = baseUrl
             ? `${baseUrl.replace(/\/+$/, '')}/meta/${mediaType}/${id}.json`
-            : `https://api.themoviedb.org/3/${mediaType}/${id}?api_key=${TMDB_KEY}&language=en-US&append_to_response=credits,external_ids`;
+            : `https://api.themoviedb.org/3/${mediaType}/${id}?api_key=${TMDB_KEY}&language=en-US&append_to_response=credits,external_ids,images&include_image_language=null,en`;
         const response = baseUrl ? await smartFetch(url) : await fetch(url);
         if (!response.ok) throw new Error(`Metadata fetch failed: ${response.status}`);
 

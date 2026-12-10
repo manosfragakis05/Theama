@@ -29,6 +29,7 @@ import { addToAppLibrary, isMediaInAppLibrary, removeSourceFromAppLibrary } from
 
 const MERGED_SOURCE = 'merged';
 const VIDEO_EXT_REGEX = /\.(mkv|mp4|avi|mov)$/i;
+const MOBILE_BACKDROP_QUERY = window.matchMedia('(max-width: 767px)');
 
 let pickerGeneration = 0;
 let pickerHeaderListeners = null;
@@ -1248,8 +1249,20 @@ function renderPickerUI(pickerData, listElement, mediaMetadata) {
         poster.alt = `${mediaMetadata?.title || title || 'Media'} poster`;
     }
     if (backdrop) {
-        if (mediaMetadata?.backdrop) backdrop.src = mediaMetadata.backdrop;
-        else backdrop.removeAttribute('src');
+        const textlessPoster = (mediaMetadata?.raw?.images?.posters || []).find(p => !p.iso_639_1);
+        const desktopSrc = tmdbImageUrl(mediaMetadata?.backdrop, 'original');
+        const mobileSrc = tmdbImageUrl(
+            mediaMetadata?.mobileBackdrop || textlessPoster?.file_path || mediaMetadata?.poster,
+            'w780'
+        );
+
+        if (desktopSrc) backdrop.dataset.desktopSrc = desktopSrc;
+        else delete backdrop.dataset.desktopSrc;
+
+        if (mobileSrc) backdrop.dataset.mobileSrc = mobileSrc;
+        else delete backdrop.dataset.mobileSrc;
+
+        syncPickerBackdrop();
     }
     if (description) {
         description.textContent = mediaMetadata?.description || 'No description available.';
@@ -1750,7 +1763,9 @@ async function handleRemovePickerSource(sourceOption, button) {
         button.disabled = false;
     }
 }
+//#endregion
 
+//#region Lists and Images
 async function renderWatchlistDropdown(mediaObject, sourcePage, generation) {
     const isCloudLibrary = sourcePage === 'cloud-library';
     const sourceKey = mediaObject.torrents?.[0]?.hash ?? null;
@@ -1871,6 +1886,37 @@ async function renderWatchlistDropdown(mediaObject, sourcePage, generation) {
         setOpen(menu.classList.contains('hidden'));
     };
 }
+
+function tmdbImageUrl(path, size = 'original') {
+    if (!path) return '';
+    if (path.startsWith('/')) return `https://image.tmdb.org/t/p/${size}${path}`;
+    return path.replace(/^https?:\/\/image\.tmdb\.org\/t\/p\/[^/]+\//i, `https://image.tmdb.org/t/p/${size}/`);
+}
+
+function syncPickerBackdrop() {
+    const backdropEl = document.getElementById('picker-backdrop');
+    if (!backdropEl) return;
+
+    const src = MOBILE_BACKDROP_QUERY.matches
+        ? (backdropEl.dataset.mobileSrc || backdropEl.dataset.desktopSrc || '')
+        : (backdropEl.dataset.desktopSrc || '');
+
+    if (src) {
+        if (backdropEl.getAttribute('src') !== src) backdropEl.src = src;
+    } else {
+        backdropEl.removeAttribute('src');
+    }
+}
+
+function clearPickerBackdrop() {
+    const backdropEl = document.getElementById('picker-backdrop');
+    if (!backdropEl) return;
+    delete backdropEl.dataset.desktopSrc;
+    delete backdropEl.dataset.mobileSrc;
+    backdropEl.removeAttribute('src');
+}
+
+MOBILE_BACKDROP_QUERY.addEventListener('change', syncPickerBackdrop);
 
 document.addEventListener('click', e => {
     const dropdown = document.getElementById('add-to-library-dropdown');

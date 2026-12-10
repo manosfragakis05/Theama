@@ -11,11 +11,30 @@ import { fetchFirstValidMeta } from './user-addons/catalogs.js';
 
 //#region State and Data
 
-function originalBackdropUrl(path) {
+const MOBILE_BACKDROP_QUERY = window.matchMedia('(max-width: 767px)');
+
+function tmdbImageUrl(path, size = 'original') {
     if (!path) return '';
-    if (path.startsWith('/')) return `https://image.tmdb.org/t/p/original${path}`;
-    return path.replace(/^https?:\/\/image\.tmdb\.org\/t\/p\/[^/]+\//i, 'https://image.tmdb.org/t/p/original/');
+    if (path.startsWith('/')) return `https://image.tmdb.org/t/p/${size}${path}`;
+    return path.replace(/^https?:\/\/image\.tmdb\.org\/t\/p\/[^/]+\//i, `https://image.tmdb.org/t/p/${size}/`);
 }
+
+function syncDetailBackdrop() {
+    const backdropEl = document.getElementById('detail-backdrop');
+    if (!backdropEl) return;
+
+    const src = MOBILE_BACKDROP_QUERY.matches
+        ? (backdropEl.dataset.mobileSrc || backdropEl.dataset.desktopSrc || '')
+        : (backdropEl.dataset.desktopSrc || '');
+
+    if (src) {
+        if (backdropEl.getAttribute('src') !== src) backdropEl.src = src;
+    } else {
+        backdropEl.removeAttribute('src');
+    }
+}
+
+MOBILE_BACKDROP_QUERY.addEventListener('change', syncDetailBackdrop);
 
 // Export a lightwight object for saving in lists and quick rendering
 export const mediaStore = (() => {
@@ -91,8 +110,7 @@ async function checkFullData(mediaObject, current = detailGeneration) {
             // Mediastore saves tv as series
             if (mediaObject.type === "series") mediaObject.type = "tv";
 
-            const url = `https://api.themoviedb.org/3/${mediaObject.type}/${mediaObject.id}?api_key=${TMDB_KEY}&language=en-US&append_to_response=credits,external_ids`;
-            const res = await fetch(url);
+            const url = `https://api.themoviedb.org/3/${mediaObject.type}/${mediaObject.id}?api_key=${TMDB_KEY}&language=en-US&append_to_response=credits,external_ids,images&include_image_language=null,en`; const res = await fetch(url);
             if (!res.ok) throw new Error("TMDB item fetch failed");
 
             const detailedData = await res.json();
@@ -104,7 +122,10 @@ async function checkFullData(mediaObject, current = detailGeneration) {
             const tmdbCast = (detailedData.credits?.cast || []).slice(0, 5).map(a => a.name).join(', ');
             const tmdbTagline = detailedData.tagline;
             const tmdbRating = detailedData.vote_average ? detailedData.vote_average.toFixed(1) : '';
+
             const tmdbBackdrop = detailedData.backdrop_path || detailedData.backdrop;
+            const textlessPoster = (detailedData.images?.posters || []).find(p => !p.iso_639_1);
+            const mobilePosterPath = textlessPoster?.file_path || detailedData.poster_path;
 
             if (detailedData.external_ids?.imdb_id) {
                 mediaObject.imdb_id = detailedData.external_ids.imdb_id;
@@ -117,7 +138,9 @@ async function checkFullData(mediaObject, current = detailGeneration) {
             mediaObject.runtime ||= tmdbRuntime;
             mediaObject.tagline ||= tmdbTagline;
             mediaObject.rating ||= tmdbRating;
-            if (tmdbBackdrop) mediaObject.backdrop = originalBackdropUrl(tmdbBackdrop);
+
+            if (tmdbBackdrop) mediaObject.backdrop = tmdbBackdrop;
+            if (mobilePosterPath) mediaObject.mobileBackdrop = mobilePosterPath;
 
             if ((mediaObject.type === "tv" || mediaObject.type === "series") && detailedData.seasons) {
                 const validSeasons = detailedData.seasons.filter(s => s.season_number > 0
@@ -646,14 +669,18 @@ function renderMasterDetailView(mediaObject) {
     if (ui.poster && mediaObject.poster) {
         ui.poster.src = mediaObject.poster;
     }
-    // Inside renderMasterDetailView(mediaObject):
+
     if (ui.backdrop) {
-        const backdrop = originalBackdropUrl(mediaObject.backdrop);
-        if (backdrop) {
-            ui.backdrop.src = backdrop;
-        } else {
-            ui.backdrop.removeAttribute('src');
-        }
+        const desktopSrc = tmdbImageUrl(mediaObject.backdrop, 'original');
+        const mobileSrc = tmdbImageUrl(mediaObject.mobileBackdrop || mediaObject.poster, 'w780');
+
+        if (desktopSrc) ui.backdrop.dataset.desktopSrc = desktopSrc;
+        else delete ui.backdrop.dataset.desktopSrc;
+
+        if (mobileSrc) ui.backdrop.dataset.mobileSrc = mobileSrc;
+        else delete ui.backdrop.dataset.mobileSrc;
+
+        syncDetailBackdrop();
     }
 }
 
@@ -761,6 +788,7 @@ export function renderSeason(mediaObject) {
                 mediaObject.year = '';
                 mediaObject.genre = '';
                 mediaObject.backdrop = '';
+                mediaObject.mobileBackdrop = '';
 
                 checkFullData(mediaObject);
             }
@@ -781,13 +809,17 @@ export function closeMovieDetail() {
         viewContainer.classList.add('hidden');
         viewContainer.removeEventListener('transitionend', hideAfterAnimate);
 
-        // 1. Clear the JavaScript memory
+        // clear memory
         mediaStore.clear();
         closeDetailWatchlistMenu();
 
-        // In closeMovieDetail() inside hideAfterAnimate()
         document.getElementById('detail-poster').src = '';
-        document.getElementById('detail-backdrop').removeAttribute('src');
+        const backdropEl = document.getElementById('detail-backdrop');
+        if (backdropEl) {
+            delete backdropEl.dataset.desktopSrc;
+            delete backdropEl.dataset.mobileSrc;
+            backdropEl.removeAttribute('src');
+        }
 
         document.getElementById('media-seasons')?.classList.add('hidden');
         setTmdbSeasonOptions([], '');
