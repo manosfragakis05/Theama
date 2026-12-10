@@ -28,7 +28,7 @@ export function initializeLibraryTabs() {
             tab.tabIndex = selected ? 0 : -1;
             document.getElementById(tab.dataset.libraryTab).classList.toggle('hidden', !selected);
         });
-        if (selectedTab.dataset.libraryTab === 'library-panel') loadAppLibrary();
+        if (selectedTab.dataset.libraryTab === 'library-panel') refreshAppLibraryIfNeeded();
         if (selectedTab.dataset.libraryTab === 'cloud-panel') fetchLibrary();
     }
 

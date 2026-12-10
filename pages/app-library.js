@@ -13,18 +13,23 @@ import { getTorrentObjectFromHash } from '../utils/streams.js';
 import { emitStremioLibraryEvent } from '../user-addons/stremio-events.js';
 import { deleteCachedTorrents, deleteSavedEpisodeUrls, getCachedTorrents, getSavedEpisodeUrls, saveCachedTorrents, saveSavedEpisodeUrl } from '../utils/torrent-cach.js';
 
+
 //#region Manage Library
 export async function addToGlobalMedia(mediaData) {
     if (!appState.currentUser) return;
 
-    const { error } = await supabase.from('global_media').insert({
+    const row = {
         media_id: mediaData.id,
         tmdb_id: mediaData.tmdbId,
         media_type: mediaData.type,
         title: mediaData.title,
         poster_path: mediaData.poster,
         base_url: mediaData.baseUrl
-    });
+    };
+
+    const { error } = await supabase.from('global_media').upsert(row,
+        { onConflict: 'media_id', ignoreDuplicates: true });
+
     // A duplicate means the media already exists, so source linking can continue.
     if (error && error.code !== '23505') throw error;
 }
@@ -115,26 +120,31 @@ export async function addToAppLibrary(item, sourceKey) {
         showToast(`${mediaData.title} is already in your library.`, 'info');
         return false;
     }
-    
+
     await addToGlobalMedia(mediaData);
 
     mediaData.activeEpisode = item.activeEpisode ?? null;
     mediaData.activeSeason = item.activeSeason ?? null;
 
     try {
-        await saveSavedEpisodeUrl(userId, mediaData, sourceKey);
-        await linkHashToMedia(mediaData, sourceKey);
+        await Promise.all([
+            saveSavedEpisodeUrl(userId, mediaData, sourceKey),
+            linkHashToMedia(mediaData, sourceKey)
+        ]);
 
-        //For library addons
         emitStremioLibraryEvent(mediaData, 'libraryAdd');
-
         showToast(`Added ${mediaData.title} to library`, 'success');
     } catch (error) {
         showToast(error.message || 'Could not add this source.', 'error');
         return;
     }
 
-    await loadAppLibrary();
+    const isLibraryVisible = !document.getElementById('library-panel')?.classList.contains('hidden');
+    if (isLibraryVisible) {
+        await loadAppLibrary();
+    } else {
+        appLibraryDirty = true;
+    }
     return true;
 }
 
@@ -200,6 +210,17 @@ export function searchAppLibrary() {
     }
     info.textContent = query ? 'No saved titles match your search.' : 'Your library is empty.';
     info.classList.toggle('hidden', visible > 0);
+}
+
+let appLibraryRequestId = 0;
+let appLibraryDirty = false;
+
+export function markAppLibraryDirty() {
+    appLibraryDirty = true;
+}
+
+export async function refreshAppLibraryIfNeeded() {
+    if (appLibraryDirty) await loadAppLibrary();
 }
 
 export async function loadAppLibrary() {

@@ -1,10 +1,13 @@
 import { smartFetch } from "../services/config";
+import { addStreamtoTorbox, sendMagnetToTorbox } from "../services/torbox.js";
 import { getAddonStreams } from "../user-addons/scrapers";
 import { getCurrentUserSettings } from "../user-data/user-settings";
 
 //#region Sources
 export async function getPlayableSource(episode) {
     if (!episode) return null;
+
+    console.log(episode);
 
     const key = getCurrentUserSettings().user_preferences.torboxApiKey;
 
@@ -24,7 +27,7 @@ export async function getPlayableSource(episode) {
     // An add-on item without a file ID must resolve its exact episode, not the first file in a pack.
 
     if (key && hash) {
-        const torrent = await getTorboxTorrentFromHash(hash, true);
+        const torrent = await getTorboxTorrentFromHash(hash, episode.fid == null);
 
         if (!torrent?.download_finished) {
             throw new Error('This source is not ready in TorBox yet.');
@@ -33,7 +36,7 @@ export async function getPlayableSource(episode) {
         const fileId = episode.fid ?? getFirstVideoFile(torrent);
 
         if (fileId == null) throw new Error('No playable file was found in this source.');
-        
+
         const isUsenet = torrent.torboxType === 'usenet';
 
         const params = new URLSearchParams({
@@ -41,7 +44,7 @@ export async function getPlayableSource(episode) {
             [isUsenet ? 'usenet_id' : 'torrent_id']: String(torrent.id),
             file_id: String(fileId)
         });
-        
+
         return `https://api.torbox.app/v1/api/${isUsenet ? 'usenet' : 'torrents'}/requestdl?${params}`;
     }
 
@@ -64,7 +67,7 @@ export async function getPlayableSource(episode) {
 
     // Url source
     if (url) return url;
-    
+
     throw new Error('This episode source is no longer available.');
 }
 
@@ -146,23 +149,62 @@ export async function getTorboxTorrentFromHash(hash, withFiles = false) {
     if (cached) return cached;
 
     const pageSize = 1000;
-    const lists = await Promise.all(['torrents', 'usenet'].map(async section => {
-        const downloads = [];
-        for (let offset = 0; ; offset += pageSize) {
-            const params = new URLSearchParams({ files: withFiles, bypass_cache: 'true', offset: String(offset), limit: String(pageSize) });
-            const response = await smartFetch(`https://api.torbox.app/v1/api/${section}/mylist?${params}`, {
-                headers: { Authorization: `Bearer ${key}` }
-            });
-            const result = await response.json();
-            if (!response.ok || !result.success || !Array.isArray(result.data)) {
-                throw new Error(result.detail || `Could not load your TorBox ${section} downloads.`);
-            }
-            downloads.push(...result.data.map(item => ({
-                ...item, torboxType: section === 'usenet' ? 'usenet' : 'torrent'
-            })));
-            if (result.data.length < pageSize) return downloads;
+    let torrent = null;
+    for (let offset = 0; !torrent; offset += pageSize) {
+        const params = new URLSearchParams({
+            files: withFiles,
+            bypass_cache: 'true',
+            offset: String(offset),
+            limit: String(pageSize)
+        });
+        const response = await smartFetch(`https://api.torbox.app/v1/api/torrents/mylist?${params}`, {
+            headers: { Authorization: `Bearer ${key}` }
+        });
+
+        const result = await response.json();
+        if (!response.ok || !result.success || !Array.isArray(result.data)) {
+            throw new Error(result.detail || 'Could not load your TorBox torrents downloads.');
         }
-    }));
-    return lists.flat().find(item => item.hash?.toLowerCase() === normalizedHash) || null;
+
+        const match = result.data.find(item => item.hash?.toLowerCase() === normalizedHash);
+        if (match) {
+            torrent = { ...match, torboxType: 'torrent' };
+            break;
+        }
+        if (result.data.length < pageSize) break;
+    }
+
+    if (!torrent) {
+        const added = await sendMagnetToTorbox(`magnet:?xt=urn:btih:${normalizedHash}`);
+        if (!added?.torrent_id) return null;
+
+        const isCached = /cached/i.test(added.detail || '');
+
+        // 0 extra API calls if it isn't ready yet, or if we already have episode.fid
+        if (!isCached || !withFiles) {
+            return {
+                id: added.torrent_id,
+                hash: normalizedHash,
+                download_finished: isCached,
+                torboxType: 'torrent'
+            };
+        }
+
+        // 1 single-item lookup only when cached AND episode.fid is missing
+        const params = new URLSearchParams({
+            id: String(added.torrent_id),
+            bypass_cache: 'true'
+        });
+        const res = await smartFetch(`https://api.torbox.app/v1/api/torrents/mylist?${params}`, {
+            headers: { Authorization: `Bearer ${key}` }
+        });
+        const single = await res.json();
+        const item = Array.isArray(single.data) ? single.data[0] : single.data;
+        if (!res.ok || !single.success || !item) return null;
+
+        torrent = { ...item, torboxType: 'torrent' };
+    }
+
+    return torrent;
 }
 //#endregion

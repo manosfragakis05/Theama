@@ -232,6 +232,7 @@ export async function addStreamtoTorbox(hash, rawStream, selectedMedia = null) {
     }
 
     if (!response) return;
+    closeStreamPicker();
     await Promise.all([
         (async () => {
             try {
@@ -267,14 +268,14 @@ async function playAddedItem(source, media = mediaStore.get()) {
 }
 
 // Add a link to users library  
-async function sendMagnetToTorbox(magnetLink, currentMedia) {
+export async function sendMagnetToTorbox(magnetLink, currentMedia = null) {
     const tbKey = getCurrentUserSettings().user_preferences.torboxApiKey;
     if (!tbKey) {
         showToast('Link TorBox in settings to add media.', 'error');
         return;
     }
 
-    const customName = currentMedia.year ? `${currentMedia.title} (${currentMedia.year})` : currentMedia.title;
+    //const customName = currentMedia.year ? `${currentMedia.title} (${currentMedia.year})` : currentMedia.title;
 
     try {
         const createUrl = 'https://api.torbox.app/v1/api/torrents/createtorrent';
@@ -282,7 +283,6 @@ async function sendMagnetToTorbox(magnetLink, currentMedia) {
         const formData = new FormData();
 
         formData.append('magnet', magnetLink);
-        formData.append('name', customName);
 
         const createRes = await smartFetch(createUrl, {
             method: 'POST',
@@ -300,9 +300,9 @@ async function sendMagnetToTorbox(magnetLink, currentMedia) {
             );
         }
 
-        closeStreamPicker();
+        console.log(createData);
 
-        return createData.data;
+        return { ...createData.data, detail: createData.detail };
 
     } catch (e) {
         console.error('TorBox create failed:', e);

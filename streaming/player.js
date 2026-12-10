@@ -129,6 +129,8 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
     const generation = playbackGeneration;
     const isCurrentPlayback = () => generation === playbackGeneration && (!playback || playback.isCurrent());
 
+    console.log(url);
+
     if (url && url.startsWith('blob:')) {
         activeObjectUrl = url;
     }
