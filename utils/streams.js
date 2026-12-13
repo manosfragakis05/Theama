@@ -1,13 +1,11 @@
 import { smartFetch } from "../services/config";
-import { addStreamtoTorbox, sendMagnetToTorbox } from "../services/torbox.js";
+import { sendMagnetToTorbox } from "../services/torbox.js";
 import { getAddonStreams } from "../user-addons/scrapers";
 import { getCurrentUserSettings } from "../user-data/user-settings";
 
 //#region Sources
 export async function getPlayableSource(episode) {
     if (!episode) return null;
-
-    console.log(episode);
 
     const key = getCurrentUserSettings().user_preferences.torboxApiKey;
 

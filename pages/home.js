@@ -1,12 +1,24 @@
-import { fetchTMDBEndpoint } from '../user-addons/catalogs.js';
+import { fetchTMDBEndpoint, fetchAddonCatalog, formatCatalogItem } from '../user-addons/catalogs.js';
+
+import {
+    getConfiguredHomeCatalogIds,
+    getAllAvailableCatalogs,
+    loadWatchlistsForCatalogSettings
+} from '../user-data/catalog-settings.js';
+
 import { appState, showToast } from '../services/config.js';
 import { supabase } from '../user-data/db.js';
+import { getListMedia } from '../user-data/profile.js';
 import { playNow } from '../streaming/playlist.js';
-import {
-    renderHomeCarousel, renderHomeMessage, renderWatchProgress, renderWatchProgressMessage,
-    renderHomeRecommendations, renderHomeRecommendationsMessage
-} from './home-renderer.js';
 import { fetchMediaMetadata } from '../metadata/metadata.js';
+
+import {
+    renderHomeCarousel,
+    renderHomeMessage,
+    renderWatchProgress,
+    renderWatchProgressMessage,
+    renderHomeCatalogs
+} from './home-renderer.js';
 
 let loadPromise = null;
 let loadedAt = 0;
@@ -19,10 +31,6 @@ let progressRequest = null;
 let progressVersion = 0;
 let resumeVersion = 0;
 let progressItems = [];
-let recommendationsUserId = null;
-let recommendationsLoadedAt = 0;
-let recommendationsRequest = null;
-let recommendationsVersion = 0;
 const HIDDEN_PROGRESS_PREFIX = 'theama_hidden_watch_progress:';
 let hiddenProgressUserId = null;
 let hiddenProgressIds = new Set();
@@ -145,9 +153,8 @@ export async function playWatchProgress(item) {
         }
 
         const tmdbMediaData = await fetchMediaMetadata(item.id, null, item.type);
-        console.log(tmdbMediaData);
         const imdbId = tmdbMediaData?.imdbId || tmdbMediaData?.external_ids?.imdb_id || null;
-        
+
         await playNow({
             sourceType: item.currentHash ? 'torrent' : 'url',
             hash: item.currentHash,
@@ -222,122 +229,71 @@ export function loadWatchProgress() {
     return request;
 }
 
-async function getRecommendationSeeds(type, userId, isCurrent) {
-    const ids = new Set();
-    const pageSize = 32;
-    // Several sources can belong to one show; collect four distinct titles.
-    for (let offset = 0; isCurrent(); offset += pageSize) {
-        const { data, error } = await supabase.from('added_sources')
-            .select('global_media!inner(tmdb_id,media_type)')
-            .eq('user_id', userId)
-            .in('global_media.media_type', type === 'tv' ? ['tv', 'series'] : ['movie'])
-            .not('global_media.tmdb_id', 'is', null)
-            .order('created_at', { ascending: false })
-            .range(offset, offset + pageSize - 1);
-        if (error) throw error;
-        if (!isCurrent()) return [];
-        for (const row of data || []) {
-            const id = Number(row.global_media?.tmdb_id);
-            if (Number.isSafeInteger(id) && id > 0) ids.add(id);
-            if (ids.size === 4) return [...ids];
-        }
-        if (!data || data.length < pageSize) break;
+async function fetchCatalogEntryData(entry) {
+    if (entry.kind === 'tmdb') {
+        const data = await fetchTMDBEndpoint(entry.ref.endpoint, 1);
+        return (data.results || [])
+            .map(item => formatCatalogItem(item, entry.ref.type))
+            .filter(item => item.id != null && item.type !== 'person');
     }
-    return [...ids];
+
+    if (entry.kind === 'addon') {
+        const metas = await fetchAddonCatalog({ ...entry.ref, skip: 0 });
+        return (metas || [])
+            .map(item => formatCatalogItem(item, entry.ref.type))
+            .filter(item => item.id != null && item.type !== 'person');
+    }
+
+    if (entry.kind === 'watchlist') {
+        const media = await getListMedia(entry.ref);
+        return (media || []).map(item => ({
+            ...formatCatalogItem({
+                id: item.media_id,
+                type: item.media_type,
+                title: item.title,
+                poster: item.poster_path
+            }, item.media_type),
+            tmdbId: item.tmdb_id,
+            baseUrl: item.base_url || null
+        }));
+    }
+
+    return [];
 }
 
-function mixRecommendationResults(results, seedIds) {
-    const lists = results.filter(result => result.status === 'fulfilled')
-        .map(result => Array.isArray(result.value?.results) ? result.value.results : []);
-    const seen = new Set(seedIds);
-    const mixed = [];
-    const length = Math.max(0, ...lists.map(list => list.length));
-    // Alternate between seeds so each title contributes to the row.
-    for (let index = 0; index < length; index++) {
-        for (const list of lists) {
-            const item = list[index];
-            const id = Number(item?.id);
-            if (!Number.isSafeInteger(id) || id <= 0 || seen.has(id)) continue;
-            seen.add(id);
-            mixed.push({ ...item, id });
-        }
-    }
-    return mixed;
-}
-
-export function loadHomeRecommendations() {
+export async function loadHomeCatalogs() {
     const root = document.getElementById('home-recommendations');
-    if (!root) return Promise.resolve();
-    const userId = appState.currentUser?.id ?? null;
-    if (recommendationsUserId !== userId) {
-        recommendationsUserId = userId;
-        recommendationsLoadedAt = 0;
-        recommendationsRequest = null;
-        recommendationsVersion++;
-        renderHomeRecommendations(root, {});
-        root.setAttribute('aria-busy', 'false');
-    }
-    if (!userId) {
-        renderHomeRecommendations(root, {});
-        return Promise.resolve();
-    }
-    if (Date.now() - recommendationsLoadedAt < PROGRESS_CACHE_MS) return Promise.resolve();
-    if (recommendationsRequest) return recommendationsRequest;
-    const version = ++recommendationsVersion;
-    const isCurrent = () => version === recommendationsVersion && appState.currentUser?.id === userId;
-    root.setAttribute('aria-busy', 'true');
-    if (!recommendationsLoadedAt) renderHomeRecommendationsMessage(root, 'Finding recommendations from your library...');
-    const request = (async () => {
-        try {
-            const types = ['movie', 'tv'];
-            const seeds = await Promise.all(types.map(type => getRecommendationSeeds(type, userId, isCurrent)));
-            if (!isCurrent()) return;
-            const recommendations = await Promise.all(types.map(async (type, index) => {
-                const results = await Promise.allSettled(seeds[index].map(id =>
-                    fetchHomeMetadata(`${type}/${id}/recommendations`)));
-                if (results.length && results.every(result => result.status === 'rejected')) {
-                    console.warn(`Could not load ${type} recommendations:`, results[0].reason);
-                }
-                return { results, items: mixRecommendationResults(results, seeds[index]) };
-            }));
-            if (!isCurrent()) return;
-            const failed = recommendations.some(row => row.results.some(result => result.status === 'rejected'));
-            if (recommendations.some(row => row.items.length)) {
-                renderHomeRecommendations(root, Object.fromEntries(types.map((type, index) => [type, recommendations[index].items])));
-            } else if (!failed && seeds.every(ids => ids.length === 0)) {
-                renderHomeRecommendations(root, {});
-            } else {
-                renderHomeRecommendationsMessage(root, failed
-                    ? "Couldn't load recommendations. Try visiting Home again."
-                    : 'No recommendations found for your recent library additions yet.');
-            }
-            if (!failed) recommendationsLoadedAt = Date.now();
-        } catch (error) {
-            if (!isCurrent()) return;
-            console.error('Home recommendations failed:', error);
-            renderHomeRecommendationsMessage(root, "Couldn't load recommendations. Try visiting Home again.");
-        } finally {
-            if (isCurrent()) root.setAttribute('aria-busy', 'false');
-            if (recommendationsRequest === request) recommendationsRequest = null;
-        }
-    })();
-    recommendationsRequest = request;
-    return request;
-}
+    if (!root) return [];
 
-window.addEventListener('auth-state-changed', () => {
-    if (recommendationsUserId === (appState.currentUser?.id ?? null)) return;
-    recommendationsUserId = null;
-    recommendationsLoadedAt = 0;
-    recommendationsRequest = null;
-    recommendationsVersion++;
-    const root = document.getElementById('home-recommendations');
-    if (root) {
-        renderHomeRecommendations(root, {});
-        root.setAttribute('aria-busy', 'false');
+    const configuredIds = getConfiguredHomeCatalogIds();
+    if (!configuredIds.length) {
+        renderHomeCatalogs(root, []);
+        return [];
     }
-    if (!document.getElementById('home-page')?.classList.contains('hidden')) loadHomeRecommendations();
-});
+
+    if (configuredIds.some(id => id.startsWith('watchlist:'))) {
+        await loadWatchlistsForCatalogSettings();
+    }
+
+    const registry = getAllAvailableCatalogs();
+    const entries = configuredIds
+        .map(id => registry.get(id))
+        .filter(Boolean);
+
+    const results = await Promise.allSettled(
+        entries.map(async entry => ({
+            ...entry,
+            items: await fetchCatalogEntryData(entry)
+        }))
+    );
+
+    const catalogs = results
+        .filter(result => result.status === 'fulfilled')
+        .map(result => result.value);
+
+    renderHomeCatalogs(root, catalogs);
+    return catalogs;
+}
 
 window.addEventListener('auth-state-changed', () => {
     if (progressUserId === (appState.currentUser?.id ?? null)) return;
@@ -415,5 +371,5 @@ async function loadTrendingHome() {
 }
 
 export async function loadHome() {
-    await Promise.all([loadTrendingHome(), loadWatchProgress(), loadHomeRecommendations()]);
+    await Promise.all([loadTrendingHome(), loadWatchProgress(), loadHomeCatalogs()]);
 }

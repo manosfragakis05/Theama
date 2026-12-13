@@ -300,8 +300,6 @@ export async function sendMagnetToTorbox(magnetLink, currentMedia = null) {
             );
         }
 
-        console.log(createData);
-
         return { ...createData.data, detail: createData.detail };
 
     } catch (e) {

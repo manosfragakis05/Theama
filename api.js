@@ -67,7 +67,6 @@ export async function openMasterDetail(mediaObject) {
     });
 
     // Render UI
-    console.log("Initial data", mediaObject);
     renderMasterDetailView(mediaObject);
     loadAniListDetailRows(mediaObject, openMasterDetail);
 

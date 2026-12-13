@@ -13,7 +13,7 @@ export async function initAddonManager() {
     const storage = getStorage();
     let storedData = JSON.parse(storage.getItem('full_addon_data')) || [];
 
-    // STEP 1: Clean up Ghost Add-ons & re-hydrate entries missing the updated capabilities schema
+    // Clean up Ghost Add-ons & re-hydrate entries missing the updated capabilities schema
     storedData = storedData.filter(addon =>
         addon.id === "local.default.addon" ||
         (officialUrls.includes(addon.url) &&
@@ -21,14 +21,12 @@ export async function initAddonManager() {
             Array.isArray(addon.resources))
     );
 
-    // STEP 2: Identify Missing Add-ons
+    // Identify Missing Add-ons
     const storedUrls = new Set(storedData.map(addon => addon.url));
     const missingUrls = officialUrls.filter(url => !storedUrls.has(url));
 
-    // STEP 3: Fetch & Hydrate Missing Add-ons
+    // Fetch Missing Add-ons
     if (missingUrls.length > 0) {
-        console.log(`Hydrating ${missingUrls.length} missing add-ons from cloud...`);
-
         const fetchPromises = missingUrls.map(url => detectAndValidateAddon(url));
         const results = await Promise.all(fetchPromises);
 
@@ -107,7 +105,7 @@ async function formatTMDBAddon() {
         resources: [],
         version: "1.0",
         logo: "https://www.themoviedb.org/assets/v4/logos/v2/blue_square_2-d537fb228cf3ded904ef09b136fe3fec72548ebc1fea3fbbd1ad9e36364db38b.svg",
-        description: "Default TMDB metadata, with a custom Kitsu integration for better anime url results",
+        description: "Default TMDB metadata, with a custom Kitsu integration for better anime results",
         configurable: false,
         types: ["movie", "series"],
         idPrefixes: ["tmdb:", "tt", "kitsu"],

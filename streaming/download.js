@@ -142,7 +142,6 @@ export async function triggerMediaDownload(mediaObject, onProgress, externalSign
         }
 
         if (Object.keys(storageSupport).length === 0) await checkOPFSSupport();
-        console.log(storageSupport);
 
         if (storageSupport.canCreateWritable) {
             await downloadToOPFS(source, mediaObject, reportProgress, signal);
@@ -288,11 +287,6 @@ async function downloadToOPFS(source, mediaObject, onProgress, signal) {
             }
 
             if (Date.now() - lastLoggedAt >= 1000) {
-                console.log('Download progress', {
-                    receivedBytes: received,
-                    totalBytes: total,
-                    percent,
-                });
                 lastLoggedAt = Date.now();
             }
         }

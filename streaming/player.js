@@ -129,8 +129,6 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
     const generation = playbackGeneration;
     const isCurrentPlayback = () => generation === playbackGeneration && (!playback || playback.isCurrent());
 
-    console.log(url);
-
     if (url && url.startsWith('blob:')) {
         activeObjectUrl = url;
     }
@@ -492,8 +490,6 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
 
         if (art !== playerArt || generation !== playbackGeneration) return;
 
-        console.log(videoInfo);
-        console.log(media);
         // Fetch external addon subtitles in parallel
         const subtitleFormat = {
             id: media.id,

@@ -97,14 +97,8 @@ export async function updateUserPreference(key, value) {
 
 // Returns ONLY the cloud data if the user is logged in
 export async function initializeSettings() {
-    // Library metadata now lives in RAM; discard the old persistent cache.
-    try {
-        localStorage.removeItem('theama_meta_cache');
-        sessionStorage.removeItem('theama_meta_cache');
-    } catch (error) {
-        console.warn('Could not remove legacy library metadata:', error);
-    }
     console.log("INITIALIZING");
+
     if (appState.currentUser) {
         const { data: settings, error: settingsErr } = await supabase
             .from('user_data')
@@ -117,6 +111,10 @@ export async function initializeSettings() {
             const localSettings = storedSettings ? JSON.parse(storedSettings) : null;
 
             const cloudAddons = settings.addon_links || [];
+
+            if (settings.user_preferences?.homeCatalogs && !Array.isArray(settings.user_preferences.homeCatalogs)) {
+                delete userSettings.user_preferences.homeCatalogs;
+            }
 
             // Update memory
             userSettings.addon_links = cloudAddons;
@@ -166,7 +164,7 @@ export async function initializeSettings() {
         document.getElementById('cloud-addons-toggle').checked = userSettings.user_preferences.saveAddonsToCloud || false;
         document.getElementById('trust-device-toggle').checked = userSettings.user_preferences.trustThisDevice || false;
         document.getElementById('parse-links-toggle').checked = userSettings.user_preferences.parseAddonLinks || false;
-        
+
         const defaultPlayer = userSettings.user_preferences.defaultPlayer || 'Internal';
         const playerButton = Array.from(document.querySelectorAll('#external-player-modal .external-player-btn'))
             .find(button => button.dataset.player === defaultPlayer);

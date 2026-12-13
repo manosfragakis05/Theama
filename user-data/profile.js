@@ -66,7 +66,7 @@ async function getFavouritesList() {
     return newList;
 }
 
-async function getListMedia(list) {
+export async function getListMedia(list) {
     if (appState.currentUser) {
         if (!list || !list.id) return []; // Safety check
 
@@ -171,8 +171,6 @@ async function syncLocalFavouritesToCloud() {
     const localFavs = JSON.parse(localFavsRaw);
     if (localFavs.length === 0) return;
 
-    console.log("Migrating local Favourites to the cloud...");
-
     try {
         // 2. Ensure the DB Favourites list exists and get its ID
         const favList = await getFavouritesList();
@@ -189,7 +187,6 @@ async function syncLocalFavouritesToCloud() {
         }
 
         localStorage.removeItem('guest_watchlist_favourites');
-        console.log("Migration complete!");
 
     } catch (err) {
         console.error("Failed to migrate Favourites:", err);
@@ -225,9 +222,7 @@ export async function shareMyProfile() {
         // 2. THE TRY/CATCH: Did they actually share it, or did they hit cancel?
         try {
             await navigator.share(shareData);
-            console.log("Profile shared successfully!");
         } catch (err) {
-            console.log("User cancelled the share menu.");
         }
     }
     // 3. THE FALLBACK: Desktop users get a copied link instead
@@ -236,7 +231,6 @@ export async function shareMyProfile() {
             await navigator.clipboard.writeText(shareUrl);
             showToast("Profile link copied to clipboard!", "success");
         } catch (err) {
-            console.error("Failed to copy text: ", err);
             showToast("Failed to copy link.", "error");
         }
     }

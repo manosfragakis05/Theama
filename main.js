@@ -32,6 +32,7 @@ import { initializeQueueRenderer } from './streaming/playlist-renderer.js';
 
 import { updatePublicProfile, fetchPublicProfile, fetchFriendsList, handleFollowToggle } from './user-data/network.js';
 import { initializeSettings } from './user-data/user-settings.js';
+import { initCatalogSettings } from './user-data/catalog-settings.js';
 
 import { initAddonManager, submitNewAddon } from './user-addons/user-addons.js';
 
@@ -349,6 +350,8 @@ document.addEventListener('DOMContentLoaded', () => {
             await authenticateTorboxUser();
 
             await initAddonManager();
+            initCatalogSettings();
+
             appBooted = true;
 
             clearTimeout(failsafeTimer);

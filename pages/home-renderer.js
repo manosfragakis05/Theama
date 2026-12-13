@@ -1,64 +1,71 @@
 import { openMasterDetail } from '../api.js';
 import {
-    isDragging, initGlobalDrag, initGlobalClickListener, injectCatalogShell, renderRow, teardownRow
+    isDragging,
+    initGlobalDrag,
+    initGlobalClickListener,
+    injectCatalogShell,
+    renderRow,
+    teardownRow
 } from '../user-addons/catalog-renderer.js';
-import { homeCatalogs, formatCatalogItem } from '../user-addons/catalogs.js';
+import { homeCatalogs } from '../user-addons/catalogs.js';
 
-function clearHomeRecommendations(root) {
-    for (const type of ['movie', 'tv']) {
-        const containerId = `home-recommended-${type}-row`;
+function clearHomeCatalogs(root) {
+    for (const containerId of Object.keys(homeCatalogs)) {
         teardownRow(containerId);
         delete homeCatalogs[containerId];
     }
     root.replaceChildren();
 }
 
-function createHomeStatus(message) {
-    const status = document.createElement('p');
-    status.className = 'home-empty-state text-sm text-slate-400';
-    status.setAttribute('role', 'status');
-    status.textContent = message;
-    return status;
-}
+export function renderHomeCatalogs(root, catalogs = []) {
+    if (!root) return;
+    clearHomeCatalogs(root);
 
-export function renderHomeRecommendations(root, recommendations, message = null) {
-    clearHomeRecommendations(root);
+    const nonEmpty = catalogs.filter(entry => entry.items?.length > 0);
+    if (!nonEmpty.length) {
+        root.hidden = true;
+        return;
+    }
+
     initGlobalDrag();
     initGlobalClickListener();
     root.hidden = false;
-    for (const type of ['movie', 'tv']) {
-        const items = (recommendations[type] || []).map(item => formatCatalogItem(item, type));
-        if (!items.length) {
-            const section = document.createElement('section');
-            section.className = 'catalog-section';
-            const heading = document.createElement('h2');
-            heading.className = 'mb-4 text-white';
-            heading.id = `home-recommended-${type}-heading`;
-            heading.textContent = type === 'movie' ? 'Recommended movies' : 'Recommended series';
-            section.setAttribute('aria-labelledby', heading.id);
-            section.append(heading, createHomeStatus(message || (type === 'movie'
-                ? 'Add movies to your library to discover your next favourite.'
-                : 'Add series to your library to find your next binge-worthy show.')));
-            root.appendChild(section);
-            continue;
-        }
-        const containerId = `home-recommended-${type}-row`;
+
+    for (const entry of nonEmpty) {
+        const containerId = `home-${entry.id.replace(/[^a-zA-Z0-9-]/g, '-')}`;
+        const items = entry.items;
+        const sourceConfig = entry.kind === 'tmdb' || entry.kind === 'addon' ? entry.ref : {};
+
         const catalog = {
-            containerId, type, title: type === 'movie' ? 'Recommended movies' : 'Recommended series',
-            addonName: 'customTMDB', items, hasOptions: false, hasMore: false, loading: false
+            ...sourceConfig,
+            containerId,
+            title: entry.title,
+            addonName: entry.source,
+            type: sourceConfig.type || entry.type,
+            items,
+            idSet: new Set(items.map(item => item.id)),
+            loading: false,
+            hasOptions: false,
+            hasMore: entry.kind === 'tmdb'
+                ? true
+                : entry.kind === 'addon'
+                    ? Boolean(sourceConfig.paginated)
+                    : false,
+            ...(entry.kind === 'tmdb' ? { page: 2 } : {}),
+            ...(entry.kind === 'addon' ? { skip: items.length } : {})
         };
+
         homeCatalogs[containerId] = catalog;
-        root.hidden = false;
         injectCatalogShell(catalog, root);
+
         const row = document.getElementById(containerId);
-        row.tabIndex = 0;
-        row.setAttribute('aria-label', catalog.title);
+        if (row) {
+            row.tabIndex = 0;
+            row.setAttribute('aria-label', catalog.title);
+        }
+
         renderRow(items, catalog);
     }
-}
-
-export function renderHomeRecommendationsMessage(root, message) {
-    renderHomeRecommendations(root, {}, message);
 }
 
 function cloneTemplate(id) {
@@ -181,7 +188,6 @@ export function renderHomeCarousel(root, items) {
         if (!event.isPrimary || event.button !== 0) return;
         suppressClick = false;
         pointerStart = { x: event.clientX, y: event.clientY };
-        // Keep taps targeted at the slide button while tracking swipes outside it.
         const target = event.target.closest('.home-hero-details') || viewport;
         target.setPointerCapture(event.pointerId);
     });
@@ -200,7 +206,6 @@ export function renderHomeCarousel(root, items) {
         suppressClick = true;
     });
     viewport.addEventListener('click', event => {
-        // Keyboard activation has no pointer movement and should always work.
         if (!suppressClick || event.detail === 0) return;
         event.preventDefault();
         event.stopPropagation();
