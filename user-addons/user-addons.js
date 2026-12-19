@@ -1,5 +1,9 @@
 import { showToast, smartFetch } from '../services/config.js';
 import { getCurrentUserSettings, getStorage, saveAddons } from '../user-data/user-settings.js';
+import { markDirty } from '../utils/page-manager.js';
+import { initCustomCatalogsState } from './catalogs.js';
+import { renderCatalogSettings } from '../user-data/catalog-settings.js';
+
 
 // 1. In-Memory State: The single source of truth for the UI while the app is running
 let cachedAddons = [];
@@ -161,6 +165,8 @@ async function installAddon(rawUrl) {
     // Update local cache
     getStorage().setItem("full_addon_data", JSON.stringify(cachedAddons));
 
+    notifyAddonsChanged();
+
     return {
         success: true,
         addon: addonData,
@@ -262,6 +268,14 @@ async function detectAndValidateAddon(rawUrl) {
             success: false,
             error: error.message || "Failed to parse the add-on manifest."
         };
+    }
+}
+
+function notifyAddonsChanged() {
+    initCustomCatalogsState();
+    markDirty('discover-page', 'home:catalogs', 'home-page');
+    if (!document.getElementById('catalog-settings-page')?.classList.contains('hidden')) {
+        renderCatalogSettings();
     }
 }
 //#endregion
@@ -420,6 +434,7 @@ export async function uninstallAddon(urlToRemove) {
 
     getStorage().setItem("full_addon_data", JSON.stringify(cachedAddons));
 
+    notifyAddonsChanged();
     return { success: true };
 }
 //#endregion

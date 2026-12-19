@@ -54,43 +54,42 @@ function getObserverFor(containerId) {
 const rowScrollPositions = {}; // Tracks horizontal scroll states
 
 const viewportObserver = new IntersectionObserver((entries) => {
-    entries.forEach(entry => {
+    const toHydrate = [];
+    const toUnload = [];
+
+    for (const entry of entries) {
         const row = entry.target;
         const containerId = row.dataset.catalogId || row.id;
-        // Ignore notifications queued before this row was replaced or torn down.
-        if (!row.isConnected || document.getElementById(containerId) !== row) return;
+        if (!row.isConnected || document.getElementById(containerId) !== row) continue;
         const catalogObject = getActiveState(containerId);
-
-        if (!catalogObject) return;
+        if (!catalogObject) continue;
 
         if (entry.isIntersecting) {
-            // ROW IS ON SCREEN
-            if (!catalogObject.items || catalogObject.items.length === 0) {
-                // First time seeing this row, trigger data fetch
-                triggerFetch(containerId);
-            } else if (row.childElementCount === 0) {
-                // Row was unloaded to save RAM -> Rehydrate it instantly
-                renderCardsToRow(itemsForRehydration(catalogObject, ROW_DOM_CAP), containerId, catalogObject.hasMore);
-                row.scrollLeft = rowScrollPositions[containerId] || 0; // Restore exact horizontal position
-            }
-        } else {
-            // ROW IS OFF SCREEN
-            if (row.childElementCount > 0) {
-                row.style.minHeight = `${row.offsetHeight}px`;
-                rowScrollPositions[containerId] = row.scrollLeft;
-                removeRowSentinel(containerId);
-                delete rowMessages[containerId];
-                row.replaceChildren();
-
-                catalogObject.cardEls?.clear();
-            }
+            toHydrate.push({ row, containerId, catalogObject });
+        } else if (row.childElementCount > 0) {
+            // Read pass: measure heights before mutating DOM
+            toUnload.push({ row, containerId, height: row.offsetHeight, scrollLeft: row.scrollLeft });
         }
-    });
-}, {
-    root: null,
-    rootMargin: "800px 0px 800px 0px", // Keeps rows alive slightly above/below the screen
-    threshold: 0
-});
+    }
+
+    // Write pass: unload off-screen rows without layout thrashing
+    for (const { row, containerId, height, scrollLeft } of toUnload) {
+        row.style.minHeight = `${height}px`;
+        rowScrollPositions[containerId] = scrollLeft;
+        removeRowSentinel(containerId);
+        delete rowMessages[containerId];
+        row.replaceChildren();
+    }
+
+    for (const { row, containerId, catalogObject } of toHydrate) {
+        if (!catalogObject.items || catalogObject.items.length === 0) {
+            triggerFetch(containerId);
+        } else if (row.childElementCount === 0) {
+            renderCardsToRow(itemsForRehydration(catalogObject, ROW_DOM_CAP), containerId, catalogObject.hasMore);
+            row.scrollLeft = rowScrollPositions[containerId] || 0;
+        }
+    }
+}, { root: null, rootMargin: "800px 0px 800px 0px", threshold: 0 });
 
 const gridTriggerObserver = new IntersectionObserver((entries, observer) => {
     entries.forEach(entry => {
@@ -148,26 +147,27 @@ function setCardLayout(card, isGrid) {
     }
 }
 
+// catalog-renderer.js — bounded card cache, real cap, and batched reads/writes
 function getOrCreateCard(item, catalogObject) {
     if (!catalogObject.cardEls) catalogObject.cardEls = new Map();
-
     const key = String(item.id);
     let card = catalogObject.cardEls.get(key);
-
     if (card) return card;
 
-    // PASS catalogObject HERE
     card = createCardElement(item, catalogObject);
-
     if (card) {
+        if (catalogObject.cardEls.size >= ROW_DOM_CAP) {
+            const oldestKey = catalogObject.cardEls.keys().next().value;
+            catalogObject.cardEls.delete(oldestKey);
+        }
         catalogObject.cardEls.set(key, card);
     }
     return card;
 }
 
 function itemsForRehydration(catalogObject, cap) {
-    // Return the full array so the row width is perfectly preserved
-    return catalogObject.items || [];
+    const items = catalogObject.items || [];
+    return items.length > cap ? items.slice(0, cap) : items;
 }
 
 export function renderSelectedCatalog() {

@@ -20,6 +20,8 @@ import {
     saveCachedMediaFolder,
     saveSavedEpisodeUrl
 } from '../utils/media-cache.js';
+import { isLibrarySubTabActive } from './library.js';
+import { markClean, markDirty, resetPageState, shouldFetch } from '../utils/page-manager.js';
 
 const HTTP_URL_FILTER = 'added_hash.ilike.http://%,added_hash.ilike.https://%';
 
@@ -95,6 +97,7 @@ export async function linkHashToMedia(mediaData, sourceKey = null) {
         }
         return;
     }
+    await notifyAppLibraryChanged();
 
     // Link the source hash to the global media item.
     const { error } = await supabase.from('added_sources').insert({
@@ -155,12 +158,7 @@ export async function addToAppLibrary(item, sourceKey) {
         return;
     }
 
-    const isLibraryVisible = !document.getElementById('library-panel')?.classList.contains('hidden');
-    if (isLibraryVisible) {
-        await loadAppLibrary();
-    } else {
-        appLibraryDirty = true;
-    }
+    await notifyAppLibraryChanged();
     return true;
 }
 
@@ -199,7 +197,7 @@ async function removeFromAppLibrary(mediaIds, { message = 'Remove this media and
         await deleteCachedMediaFolder(userId, mediaIds);
         emitStremioLibraryEvent(mediaIds[0], 'libraryRemove');
 
-        await loadAppLibrary();
+        await notifyAppLibraryChanged();
         showToast('Removed from your library.', 'success');
     } catch (error) {
         showToast(error.message || 'Could not remove this media.', 'error');
@@ -251,7 +249,7 @@ export async function removeSourceFromAppLibrary(
             await deleteCachedMediaFolder(userId, mediaIds);
         }
 
-        await loadAppLibrary();
+        await notifyAppLibraryChanged();
         showToast('Source removed from your library.', 'success');
         return true;
     } catch (error) {
@@ -259,9 +257,15 @@ export async function removeSourceFromAppLibrary(
         return false;
     }
 }
-//#endregion
 
-//#region Load Library
+async function notifyAppLibraryChanged() {
+    if (isLibrarySubTabActive('library-panel')) {
+        await loadAppLibrary({ force: true });
+    } else {
+        markDirty('library:app');
+    }
+}
+
 export function searchAppLibrary() {
     const list = document.getElementById('app-library-list');
     const info = document.getElementById('app-library-info-text');
@@ -276,35 +280,52 @@ export function searchAppLibrary() {
     info.textContent = query ? 'No saved titles match your search.' : 'Your library is empty.';
     info.classList.toggle('hidden', visible > 0);
 }
+//#endregion
 
-let appLibraryDirty = false;
+
+//#region Load Library
+let loadedAppLibraryUserId = null;
 
 export function markAppLibraryDirty() {
-    appLibraryDirty = true;
+    markDirty('library:app');
 }
 
 export async function refreshAppLibraryIfNeeded() {
-    if (appLibraryDirty) await loadAppLibrary();
+    await loadAppLibrary();
 }
 
-export async function loadAppLibrary() {
-    const userId = appState.currentUser?.id;
+export async function loadAppLibrary({ force = false } = {}) {
+    const userId = appState.currentUser?.id ?? null;
     const list = document.getElementById('app-library-list');
     const info = document.getElementById('app-library-info-text');
     if (!list || !info) return;
     document.getElementById('app-library-login-btn')?.classList.toggle('hidden', Boolean(userId));
 
+    if (loadedAppLibraryUserId !== userId) {
+        loadedAppLibraryUserId = userId;
+        resetPageState('library:app');
+    }
+
+    if (!userId) {
+        list.replaceChildren();
+        list.setAttribute('aria-busy', 'false');
+        info.textContent = 'Sign in to view your library.';
+        info.classList.remove('hidden');
+        return;
+    }
+
+    if (!shouldFetch('library:app', { force })) return;
+
     list.replaceChildren();
-    list.setAttribute('aria-busy', String(Boolean(userId)));
-    info.textContent = userId ? 'Loading your library...' : 'Sign in to view your library.';
+    list.setAttribute('aria-busy', 'true');
+    info.textContent = 'Loading your library...';
     info.classList.remove('hidden');
-    if (!userId) return;
 
     try {
-        appLibraryDirty = false;
         const items = await fetchAppLibraryData();
         if (userId !== appState.currentUser?.id) return;
         renderAppLibrary(items);
+        markClean('library:app');
         window.dispatchEvent(new CustomEvent('app-library:updated', { detail: { userId } }));
     } catch (error) {
         if (userId !== appState.currentUser?.id) return;

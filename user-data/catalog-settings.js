@@ -2,6 +2,7 @@ import { showToast } from '../services/config.js';
 import { getCurrentUserSettings, updateUserPreference } from './user-settings.js';
 import { getAllWatchlists } from './profile.js';
 import { rowState, addonState, initCustomCatalogsState, getCatalogProviders } from '../user-addons/catalogs.js';
+import { markDirty } from '../utils/page-manager.js';
 
 export const DEFAULT_HOME_CATALOG_IDS = [
     'tmdb:movie:trending-movies-row',
@@ -292,6 +293,7 @@ function createAvailableRowElement(item) {
 // State Mutations + Auto-Sync to Supabase
 async function saveCatalogOrder(newIds) {
     await updateUserPreference('homeCatalogs', newIds);
+    markDirty('home:catalogs', 'home-page');
     renderCatalogSettings();
 }
 

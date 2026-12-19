@@ -20,17 +20,26 @@ function handleCatalogChange() {
     renderSelectedCatalog();
 }
 
-export async function loadDiscover() {
+export async function loadDiscover({ force = false } = {}) {
     initGlobalDrag();
     initCustomCatalogsState();
     initGlobalClickListener();
 
     const typeSelect = document.getElementById('discover-type-select');
     const catalogSelect = document.getElementById('discover-catalog-select');
+    const prevType = typeSelect?.value;
+    const prevCatalog = catalogSelect?.value;
 
     populateTypeDropdown(getAvailableTypes());
+    if (prevType && [...typeSelect.options].some(o => o.value === prevType)) {
+        typeSelect.value = prevType;
+    }
+
     if (typeSelect && typeSelect.value) {
         populateCatalogDropdown(getCatalogsByType(typeSelect.value));
+        if (prevCatalog && [...catalogSelect.options].some(o => o.value === prevCatalog)) {
+            catalogSelect.value = prevCatalog;
+        }
     }
 
     typeSelect?.removeEventListener('change', handleTypeChange);
@@ -39,6 +48,17 @@ export async function loadDiscover() {
     catalogSelect?.addEventListener('change', handleCatalogChange);
 
     if (catalogSelect && catalogSelect.value) {
+        if (force) {
+            const state = getActiveState(catalogSelect.value);
+            if (state) {
+                state.page = 1;
+                state.skip = 0;
+                state.hasMore = true;
+                state.items = [];
+                state.idSet?.clear();
+                state.cardEls?.clear();
+            }
+        }
         renderSelectedCatalog();
     }
 }

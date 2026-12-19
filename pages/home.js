@@ -11,6 +11,7 @@ import { supabase } from '../user-data/db.js';
 import { getListMedia } from '../user-data/profile.js';
 import { playNow } from '../streaming/playlist.js';
 import { fetchMediaMetadata } from '../metadata/metadata.js';
+import { shouldFetch, markClean } from '../utils/page-manager.js';
 
 import {
     renderHomeCarousel,
@@ -179,7 +180,7 @@ export async function playWatchProgress(item) {
     }
 }
 
-export function loadWatchProgress() {
+function loadWatchProgress({ force = false } = {}) {
     const root = document.getElementById('home-watch-progress');
     if (!root) return Promise.resolve();
     const userId = appState.currentUser?.id ?? null;
@@ -195,7 +196,7 @@ export function loadWatchProgress() {
         renderVisibleWatchProgress();
         return Promise.resolve();
     }
-    if (Date.now() - progressLoadedAt < PROGRESS_CACHE_MS) return Promise.resolve();
+    if (!force && Date.now() - progressLoadedAt < PROGRESS_CACHE_MS) return Promise.resolve();
     if (progressRequest) return progressRequest;
     const version = ++progressVersion;
     const isCurrent = () => version === progressVersion && appState.currentUser?.id === userId;
@@ -261,18 +262,26 @@ async function fetchCatalogEntryData(entry) {
     return [];
 }
 
-export async function loadHomeCatalogs() {
+let catalogsVersion = 0;
+
+export async function loadHomeCatalogs({ force = false } = {}) {
     const root = document.getElementById('home-recommendations');
     if (!root) return [];
+    if (!shouldFetch('home:catalogs', { force })) return [];
+
+    const version = ++catalogsVersion;
+    const isCurrent = () => version === catalogsVersion;
 
     const configuredIds = getConfiguredHomeCatalogIds();
     if (!configuredIds.length) {
         renderHomeCatalogs(root, []);
+        markClean('home:catalogs');
         return [];
     }
 
     if (configuredIds.some(id => id.startsWith('watchlist:'))) {
         await loadWatchlistsForCatalogSettings();
+        if (!isCurrent()) return [];
     }
 
     const registry = getAllAvailableCatalogs();
@@ -287,11 +296,14 @@ export async function loadHomeCatalogs() {
         }))
     );
 
+    if (!isCurrent()) return [];
+
     const catalogs = results
         .filter(result => result.status === 'fulfilled')
         .map(result => result.value);
 
     renderHomeCatalogs(root, catalogs);
+    markClean('home:catalogs');
     return catalogs;
 }
 
@@ -339,9 +351,9 @@ function imageUrl(path, size) {
     return path ? `https://image.tmdb.org/t/p/${size}${path}` : null;
 }
 
-async function loadTrendingHome() {
+async function loadTrendingHome({ force = false } = {}) {
     const root = document.getElementById('home-hero');
-    if (!root || Date.now() - loadedAt < CACHE_MS) return;
+    if (!root || (!force && Date.now() - loadedAt < CACHE_MS)) return;
     if (loadPromise) return loadPromise;
 
     root.setAttribute('aria-busy', 'true');
@@ -370,6 +382,10 @@ async function loadTrendingHome() {
     return loadPromise;
 }
 
-export async function loadHome() {
-    await Promise.all([loadTrendingHome(), loadWatchProgress(), loadHomeCatalogs()]);
+export async function loadHome({ force = false } = {}) {
+    await Promise.all([
+        loadTrendingHome({ force }),
+        loadWatchProgress({ force }),
+        loadHomeCatalogs({ force })
+    ]);
 }

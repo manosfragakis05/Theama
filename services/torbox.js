@@ -15,6 +15,9 @@ import { addToAppLibrary } from '../pages/app-library.js';
 
 import { requestTorboxDeviceCode, waitForTorboxDeviceToken } from './torbox-device-auth.js';
 import { playNow } from '../streaming/playlist.js';
+import { markDirty, resetPageState } from '../utils/page-manager.js';
+import { fetchLibrary, isLibrarySubTabActive } from '../pages/library.js';
+
 
 let pairingController = null;
 let pairingUserId;
@@ -88,10 +91,15 @@ async function startTorboxPairing() {
         document.getElementById('torbox-pair-cancel').disabled = true;
         document.getElementById('login-btn').disabled = true;
         setStatus('Connecting TorBox…');
+
         await saveTorboxKey(key);
+
+        notifyTorboxChanged({ reset: true });
+
         if (pairingController !== controller) return;
         document.getElementById('api-input').value = '';
         cancelTorboxPairing();
+
         checkAuth();
         showToast('TorBox connected successfully.', 'success');
     } catch (error) {
@@ -150,6 +158,7 @@ export async function authenticateTorboxUser() {
             const currentKey = getCurrentUserSettings().user_preferences.torboxApiKey;
             if (currentKey !== key) {
                 await saveTorboxKey(key);
+                notifyTorboxChanged({ reset: true });
             }
 
             input.value = '';
@@ -206,10 +215,11 @@ function checkAuth() {
 export async function logoutTorBox() {
     if (confirm("Disconnect TorBox API?")) {
         await deleteTorboxKey();
-        window.location.reload();
+        checkAuth();
+        notifyTorboxChanged({ reset: true });
+        showToast('TorBox disconnected.', 'info');
     }
 }
-
 
 //#region Add to Library
 export async function addStreamtoTorbox(hash, rawStream, selectedMedia = null) {
@@ -232,6 +242,8 @@ export async function addStreamtoTorbox(hash, rawStream, selectedMedia = null) {
     }
 
     if (!response) return;
+    notifyTorboxChanged();
+
     closeStreamPicker();
     await Promise.all([
         (async () => {
@@ -244,6 +256,15 @@ export async function addStreamtoTorbox(hash, rawStream, selectedMedia = null) {
         })(),
         playOnAdd ? playAddedItem(rawStream.url, { ...media, hash }) : Promise.resolve()
     ]);
+}
+
+function notifyTorboxChanged({ reset = false } = {}) {
+    if (reset) resetPageState('library:cloud');
+    else markDirty('library:cloud');
+
+    if (isLibrarySubTabActive('cloud-panel')) {
+        fetchLibrary({ force: true });
+    }
 }
 
 async function playAddedItem(source, media = mediaStore.get()) {

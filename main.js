@@ -19,10 +19,11 @@ import {
     sendPasswordResetEmail
 } from './user-data/db.js';
 
-import { goHome, switchTab, handleSearch, toggleSidebar } from './utils/ui.js';
+import { goHome, switchTab, invalidateTab, handleSearch, toggleSidebar } from './utils/ui.js';
 
 import { initializeLibraryTabs } from './pages/library.js';
 import { loadAppLibrary } from './pages/app-library.js';
+import { loadHomeCatalogs } from './pages/home.js';
 
 import { closePicker } from './metadata/picker.js';
 import { startPlayer, stopPlayback } from './streaming/player.js';
@@ -56,6 +57,7 @@ import { initSubtitleOptions } from './utils/subs-presets.js';
 import { initializeProfileLayout } from './user-data/profile-layout.js';
 import { loadAniListWatchlists, setAniListProfileVisibility } from './user-data/anilist-renderer.js';
 import { initializeAvatarPicker } from './user-data/avatar-ui.js';
+import { markDirty } from './utils/page-manager.js';
 
 // Setup Static Event Listeners
 function setupStaticEventListeners() {
@@ -293,12 +295,11 @@ document.addEventListener('DOMContentLoaded', () => {
     setupStaticEventListeners();
     const initialUrl = new URL(window.location.href);
     const returningFromAniList = initialUrl.searchParams.get('integration') === 'anilist';
-    switchTab(returningFromAniList ? 'settings-page' : 'home-page');
     if (returningFromAniList) {
         initialUrl.searchParams.delete('integration');
         window.history.replaceState({}, '', initialUrl);
-        document.getElementById('anilist-settings')?.scrollIntoView({ block: 'center' });
     }
+
     window.addEventListener('popstate', handleProfileRouting);
 
     let lastAuthKey;
@@ -323,6 +324,11 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             if (appBooted) {
                 await initAddonManager();
+                initCatalogSettings();
+                markDirty('discover-page', 'calendar-page', 'profile-page', 'home:catalogs', 'home-page');
+                if (!document.getElementById('home-page')?.classList.contains('hidden')) {
+                    await loadHome();
+                }
                 await authenticateTorboxUser();
             }
         }).catch(error => console.error('Auth update failed:', error));
@@ -352,37 +358,21 @@ document.addEventListener('DOMContentLoaded', () => {
             await initAddonManager();
             initCatalogSettings();
 
-            appBooted = true;
+            switchTab(returningFromAniList ? 'settings-page' : 'home-page');
+            if (returningFromAniList) {
+                document.getElementById('anilist-settings')?.scrollIntoView({ block: 'center' });
+            }
 
+            appBooted = true;
             clearTimeout(failsafeTimer);
         } catch (error) {
             console.error("Boot error:", error);
             clearTimeout(failsafeTimer);
+            switchTab('home-page');
         } finally {
             dropShield();
         }
     }
 
     bootApp();
-});
-
-const mainContainer = document.getElementById('app-main');
-const scrollCache = new Map();
-let currentTabId = 'home-page';
-
-document.querySelectorAll('.nav-link').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-        const targetId = e.currentTarget.getAttribute('data-target');
-
-        if (targetId === currentTabId) return;
-
-        scrollCache.set(currentTabId, mainContainer.scrollTop);
-
-        document.getElementById(currentTabId).classList.add('hidden');
-        document.getElementById(targetId).classList.remove('hidden');
-
-        mainContainer.scrollTop = scrollCache.get(targetId) || 0;
-
-        currentTabId = targetId;
-    });
 });

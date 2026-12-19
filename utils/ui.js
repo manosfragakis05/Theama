@@ -5,79 +5,124 @@
  * ==========================================
  */
 
-import { searchLibrary } from '../pages/library.js';
-import { searchAppLibrary, loadAppLibrary } from '../pages/app-library.js';
+import { searchLibrary, loadActiveLibrarySubTab } from '../pages/library.js';
+import { searchAppLibrary } from '../pages/app-library.js';
 import { stopPlayback } from '../streaming/player.js';
 import { loadDiscover, searchTMDB } from '../user-addons/catalogs.js';
 import { returnToMyProfile } from '../user-data/profile.js';
 import { loadHome } from '../pages/home.js';
 import { loadCalendar } from '../pages/calendar.js';
 import { loadAniListWatchlists } from '../user-data/anilist-renderer.js';
+import { shouldFetch, markClean, markDirty } from './page-manager.js';
 
 // --- NAVIGATION & TABS ---
 
 export function goHome() {
     stopPlayback();
-
     returnToMyProfile();
 
     document.getElementById('player-wrapper').classList.add('hidden');
     switchTab('home-page');
 }
 
-export function switchTab(targetId) {
-    // 1. Hide ALL pages
-    document.querySelectorAll('.page-view').forEach(page => {
-        page.classList.add('hidden');
-        // Hide full detail view
-        document.getElementById('full-detail-view').classList.add("hidden");
-    });
+const scrollCache = new Map();
+let activeTabId = null;
 
-    // 2. Show the TARGET page
-    const targetPage = document.getElementById(targetId);
-    if (targetPage) {
-        targetPage.classList.remove('hidden');
+export function invalidateTab(...tabIds) {
+    markDirty(...tabIds);
+    for (const id of tabIds) {
+        scrollCache.delete(id);
     }
-
-    // 3. Remove 'active' state from ALL navigation buttons
-    document.querySelectorAll('.nav-link').forEach(btn => {
-        btn.classList.remove('active');
-    });
-
-    // 4. Add 'active' state to the matching buttons (both PC and Mobile)
-    document.querySelectorAll(`.nav-link[data-target="${targetId}"]`).forEach(btn => {
-        btn.classList.add('active');
-    });
-
-    // 5. Page-Specific Logic
-    handlePageSpecificLogic(targetId);
 }
 
-function handlePageSpecificLogic(pageId) {
+export function switchTab(targetId, { force = false } = {}) {
+    const targetPage = document.getElementById(targetId);
+    if (!targetPage) return;
+
+    const mainContainer = document.getElementById('app-main');
+
+    // Close overlays cleanly if open
+    const detailView = document.getElementById('full-detail-view');
+    if (detailView && !detailView.classList.contains('hidden')) {
+        closeMovieDetail();
+    }
+    const gridView = document.getElementById('catalog-grid-view');
+    if (gridView && !gridView.classList.contains('hidden') && targetId !== 'catalog-grid-view') {
+        closeGridView();
+    }
+
+    // Clicking the already-active tab scrolls to top and manually reloads
+    if (activeTabId === targetId) {
+        if (mainContainer) mainContainer.scrollTo({ top: 0, behavior: 'smooth' });
+        handlePageSpecificLogic(targetId, { force: true });
+        return;
+    }
+
+    // Save scroll position of the tab we are leaving
+    if (activeTabId && mainContainer) {
+        scrollCache.set(activeTabId, mainContainer.scrollTop);
+    }
+
+    // 1. Hide all pages
+    document.querySelectorAll('.page-view').forEach(page => {
+        page.classList.add('hidden');
+    });
+
+    // 2. Show target page and restore its previous scroll position
+    targetPage.classList.remove('hidden');
+    if (mainContainer) {
+        mainContainer.scrollTop = scrollCache.get(targetId) || 0;
+    }
+
+    // 3. Sync nav button active states
+    document.querySelectorAll('.nav-link').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.target === targetId);
+    });
+
+    activeTabId = targetId;
+
+    // 4. Load page data if empty, dirty, or forced
+    handlePageSpecificLogic(targetId, { force });
+}
+
+function handlePageSpecificLogic(pageId, { force = false } = {}) {
     switch (pageId) {
         case 'home-page':
-            loadHome();
-            break;
-        case 'library-page':
-            if (document.getElementById('library-tab').getAttribute('aria-selected') === 'true') {
-                loadAppLibrary();
+            if (shouldFetch('home-page', { force })) {
+                Promise.resolve(loadHome({ force }))
+                    .then(() => markClean('home-page'))
+                    .catch(() => {});
             }
             break;
+        case 'library-page':
+            loadActiveLibrarySubTab({ force });
+            break;
         case 'discover-page':
-            loadDiscover();
+            if (shouldFetch('discover-page', { force })) {
+                Promise.resolve(loadDiscover({ force }))
+                    .then(() => markClean('discover-page'))
+                    .catch(() => {});
+            }
             break;
         case 'calendar-page':
-            loadCalendar();
+            if (shouldFetch('calendar-page', { force })) {
+                Promise.resolve(loadCalendar({ force }))
+                    .then(() => markClean('calendar-page'))
+                    .catch(() => {});
+            }
             break;
         case 'profile-page':
-            loadAniListWatchlists();
+            if (shouldFetch('profile-page', { force })) {
+                Promise.resolve(loadAniListWatchlists({ force }))
+                    .then(() => markClean('profile-page'))
+                    .catch(() => {});
+            }
             break;
         case 'help-page':
             document.getElementById('app-main').scrollTop = 0;
             document.getElementById('help-title')?.focus({ preventScroll: true });
             break;
-        case 'settings-tab':
-            // E.g., load user preferences
+        case 'settings-page':
             break;
     }
 }

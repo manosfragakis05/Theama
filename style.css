@@ -708,21 +708,19 @@ option {
     min-width: 0;
     overscroll-behavior-x: contain;
     overflow-y: hidden;
-    -webkit-overflow-scrolling: touch;
+    user-select: none;
+    will-change: scroll-position;
 }
 
-.draggable-row.is-row-dragging {
+.draggable-row.is-row-dragging,
+.draggable-row.is-row-scrolling {
     scroll-behavior: auto !important;
     scroll-snap-type: none !important;
     overflow-anchor: none;
 }
 
-.draggable-row.is-row-dragging * {
-    pointer-events: none !important;
-    transition: none !important;
-}
-
-.draggable-row.is-row-dragging .poster-card {
+.draggable-row.is-row-dragging .poster-card:hover,
+.draggable-row.is-row-scrolling .poster-card:hover {
     transform: none !important;
 }
 

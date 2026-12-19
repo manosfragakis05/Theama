@@ -1,13 +1,7 @@
-/**
- * ==========================================
- * library.js
- * Handles fetching, parsing, and rendering the debrid library
- * ==========================================
- */
-
 import { getCurrentUserSettings } from '../user-data/user-settings.js';
 import { appState, smartFetch, showToast } from '../services/config.js';
 import { getTorboxCloudList, isReadyCloudDownload } from '../services/torbox.js';
+import { shouldFetch, markClean, resetPageState } from '../utils/page-manager.js';
 
 import { parseMediaData } from '../utils/parseMedia.js';
 import { getPosterForLibrary, getTmdbId } from '../metadata/metadata.js';
@@ -15,25 +9,43 @@ import { openPicker } from '../metadata/picker.js';
 
 import { createLibraryCard } from './library-renderer.js';
 import { createLibraryGrid } from './library-grid.js';
-import { refreshAppLibraryIfNeeded } from './app-library.js';
+import { loadAppLibrary } from './app-library.js';
 
+export function isLibrarySubTabActive(panelId) {
+    const page = document.getElementById('library-page');
+    const panel = document.getElementById(panelId);
+    return Boolean(
+        page && !page.classList.contains('hidden') &&
+        panel && !panel.classList.contains('hidden')
+    );
+}
+
+export function loadActiveLibrarySubTab({ force = false } = {}) {
+    const selectedTab = document.querySelector('[data-library-tab][aria-selected="true"]');
+    const panelId = selectedTab?.dataset.libraryTab || 'library-panel';
+    if (panelId === 'library-panel') return loadAppLibrary({ force });
+    if (panelId === 'cloud-panel') return fetchLibrary({ force });
+}
 
 export function initializeLibraryTabs() {
     const tabs = [...document.querySelectorAll('[data-library-tab]')];
 
-    function selectTab(selectedTab) {
+    function selectTab(selectedTab, { force = false } = {}) {
         tabs.forEach(tab => {
             const selected = tab === selectedTab;
             tab.setAttribute('aria-selected', String(selected));
             tab.tabIndex = selected ? 0 : -1;
             document.getElementById(tab.dataset.libraryTab).classList.toggle('hidden', !selected);
         });
-        if (selectedTab.dataset.libraryTab === 'library-panel') refreshAppLibraryIfNeeded();
-        if (selectedTab.dataset.libraryTab === 'cloud-panel') fetchLibrary();
+        if (selectedTab.dataset.libraryTab === 'library-panel') loadAppLibrary({ force });
+        if (selectedTab.dataset.libraryTab === 'cloud-panel') fetchLibrary({ force });
     }
 
     tabs.forEach(tab => {
-        tab.addEventListener('click', () => selectTab(tab));
+        tab.addEventListener('click', () => {
+            const alreadySelected = tab.getAttribute('aria-selected') === 'true';
+            selectTab(tab, { force: alreadySelected });
+        });
     });
 }
 
@@ -42,16 +54,38 @@ let libraryRequestId = 0;
 let usenetDownloads = [];
 export const getCloudDownloads = () => [...appState.allTorrents, ...usenetDownloads];
 
-export async function fetchLibrary() {
-    const key = getCurrentUserSettings().user_preferences.torboxApiKey;
-    if (!key) return;
-    const requestId = ++libraryRequestId;
+export async function fetchLibrary({ force = false } = {}) {
     const context = getMetadataContext();
+    const key = context.key;
+    const libraryText = document.getElementById('library-info-text');
+    const list = document.getElementById('file-list');
+
+    if (!key) {
+        resetPageState('library:cloud');
+        appState.allTorrents = [];
+        usenetDownloads = [];
+        list?.replaceChildren();
+        if (libraryText) {
+            libraryText.textContent = 'Link TorBox to view your cloud library.';
+            libraryText.classList.remove('hidden');
+        }
+        return;
+    }
+
+    if (!shouldFetch('library:cloud', { force })) return;
+
+    const requestId = ++libraryRequestId;
     const isCurrent = () => requestId === libraryRequestId && context === getMetadataContext();
+
+    if (libraryText) {
+        libraryText.textContent = 'Loading your cloud...';
+        libraryText.classList.remove('hidden');
+    }
 
     try {
         const results = await Promise.allSettled([
-            getTorboxCloudList(key, 'torrent'), getTorboxCloudList(key, 'usenet')
+            getTorboxCloudList(key, 'torrent'),
+            getTorboxCloudList(key, 'usenet')
         ]);
         if (!isCurrent()) return;
         if (results.every(result => result.status === 'rejected')) throw new Error('Both cloud lists failed.');
@@ -66,12 +100,14 @@ export async function fetchLibrary() {
             if (!hashes.has(hash)) metadataCache.delete(hash);
         }
         renderList(downloads);
+        markClean('library:cloud');
     } catch (e) {
         if (!isCurrent()) return;
         console.error('Cloud library load failed:', e);
-        const libraryText = document.getElementById('library-info-text');
-        libraryText.textContent = 'Could not load your cloud library. Please try again.';
-        libraryText.classList.remove('hidden');
+        if (libraryText) {
+            libraryText.textContent = 'Could not load your cloud library. Please try again.';
+            libraryText.classList.remove('hidden');
+        }
         showToast("Could not load your cloud library.", 'error');
     }
 }
@@ -146,6 +182,7 @@ function getMetadataContext() {
     if (!metadataContext || metadataContext.key !== key || metadataContext.userId !== userId) {
         metadataCache.clear();
         usenetDownloads = [];
+        resetPageState('library:cloud');
         metadataContext = { key, userId };
     }
     return metadataContext;
