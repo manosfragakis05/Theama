@@ -334,17 +334,17 @@ document.addEventListener('DOMContentLoaded', () => {
         }).catch(error => console.error('Auth update failed:', error));
     });
 
-    const splash = document.getElementById('pwa-splash');
-    const dropShield = () => {
-        if (splash && splash.style.opacity !== '0') {
-            splash.style.opacity = '0';
-            setTimeout(() => splash.remove(), 500);
-        }
-    };
+    //const splash = document.getElementById('pwa-splash');
+    //const dropShield = () => {
+    //    if (splash && splash.style.opacity !== '0') {
+    //        splash.style.opacity = '0';
+    //        setTimeout(() => splash.remove(), 500);
+    //    }
+    //};
 
     const failsafeTimer = setTimeout(() => {
         console.warn("Network is slow. Dropping splash screen via failsafe.");
-        dropShield();
+        //dropShield();
     }, 4000);
 
     async function bootApp() {
@@ -370,7 +370,7 @@ document.addEventListener('DOMContentLoaded', () => {
             clearTimeout(failsafeTimer);
             switchTab('home-page');
         } finally {
-            dropShield();
+            //dropShield();
         }
     }
 

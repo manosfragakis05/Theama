@@ -1,19 +1,16 @@
 import { showToast } from '../services/config.js';
 
-// State variables to track the current video and prevent duplicate listeners
 let currentVideoUrl = "";
 let currentVideoName = "";
-let listenersAttached = false;
-let onPlayerSelected = null;
 
-const playerPlatforms = {
-    vlc: ['ios', 'android'],
-    potplayer: ['windows'],
-    infuse: ['ios', 'macos'],
-    outplayer: ['ios'],
-    mxplayer: ['android'],
-    iina: ['macos'],
-};
+const EXTERNAL_PLAYERS = [
+    { value: 'vlc', label: 'VLC Player', platforms: ['ios', 'android'] },
+    { value: 'potplayer', label: 'Potplayer', platforms: ['windows'] },
+    { value: 'infuse', label: 'Infuse', platforms: ['ios', 'macos'] },
+    { value: 'outplayer', label: 'Outplayer', platforms: ['ios'] },
+    { value: 'mxplayer', label: 'MX Player', platforms: ['android'] },
+    { value: 'iina', label: 'IINA', platforms: ['macos'] },
+];
 
 function getOperatingSystem() {
     const userAgent = navigator.userAgent || '';
@@ -29,45 +26,17 @@ function getOperatingSystem() {
     return 'unknown';
 }
 
-function showPlayerModal(onSelect = null) {
-    onPlayerSelected = onSelect;
-    const modal = document.getElementById('external-player-modal');
+export function getSupportedExternalPlayers({ includeInternal = false } = {}) {
     const operatingSystem = getOperatingSystem();
-    const players = modal.querySelectorAll('.external-player-btn');
-    modal.querySelector('h3').textContent = onSelect ? 'Default Player' : 'Open in App...';
+    const supported = EXTERNAL_PLAYERS.filter(player =>
+        player.platforms.includes(operatingSystem)
+    );
 
-    players.forEach(player => {
-        const supported = player.dataset.player === 'Internal'
-            ? Boolean(onSelect)
-            : playerPlatforms[player.dataset.player]?.includes(operatingSystem) ?? false;
-        player.classList.toggle('hidden', !supported);
-    });
-
-    if (!listenersAttached) {
-        players.forEach(player => {
-            player.addEventListener('click', (e) => {
-                const button = e.currentTarget;
-                const target = button.dataset.player;
-                if (!target || button.classList.contains('hidden')) return;
-
-                if (onPlayerSelected) {
-                    const onSelect = onPlayerSelected;
-                    onPlayerSelected = null;
-                    modal.classList.add('hidden');
-                    onSelect(target, button.querySelector('.font-bold').textContent.trim());
-                } else {
-                    urlExternalPlayer(target);
-                }
-            });
-        });
-        listenersAttached = true;
+    if (includeInternal) {
+        return [{ value: 'Internal', label: 'Internal' }, ...supported];
     }
 
-    modal.classList.remove('hidden');
-}
-
-export function openPlayerSelection(onSelect) {
-    showPlayerModal(onSelect);
+    return supported;
 }
 
 export function openExternalPlayer(videoUrl, videoName, localFileObject = null, selectedPlayer = null) {
@@ -91,17 +60,22 @@ export function openExternalPlayer(videoUrl, videoName, localFileObject = null, 
     }
 
     if (currentVideoUrl.startsWith("http")) {
-        if (selectedPlayer) {
+        if (selectedPlayer && selectedPlayer !== 'Internal') {
             urlExternalPlayer(selectedPlayer);
             return;
         }
-        showToast("URL selected.");
-        showPlayerModal();
+
+        // Fallback if called without a specific player
+        const firstSupported = getSupportedExternalPlayers()[0];
+        if (!firstSupported) {
+            showToast("No supported external players found for this device.", "error");
+            return;
+        }
+        urlExternalPlayer(firstSupported.value);
     }
 }
 
 export function urlExternalPlayer(player) {
-    // Access the URL from the module state
     if (!currentVideoUrl) {
         showToast("No video stream selected yet.", "error");
         return;
@@ -116,7 +90,7 @@ export function urlExternalPlayer(player) {
             break;
 
         case 'potplayer':
-            deepLink = `potplayer://${currentVideoUrl}`;;
+            deepLink = `potplayer://${currentVideoUrl}`;
             break;
 
         case 'infuse':
@@ -139,8 +113,6 @@ export function urlExternalPlayer(player) {
             showToast("Unknown external player. Please select a default player in settings.", "error");
             return;
     }
-
-    document.getElementById('external-player-modal').classList.add('hidden');
 
     window.location.href = deepLink;
 }

@@ -1,28 +1,30 @@
 import { showToast, appState } from '../services/config.js';
+import { getSupportedExternalPlayers } from '../streaming/external-players.js';
 import { supabase } from "./db.js";
-import { openPlayerSelection } from '../streaming/external-players.js';
 
 const THEME_META_COLORS = {
     'dark-blue': '#10131b',
     'dark-gray': '#111113',
 };
 
+const DEFAULT_PREFERENCES = {
+    saveKeyToCloud: true,
+    torboxApiKey: "",
+    saveAddonsToCloud: true,
+    parseAddonLinks: false,
+    playOnAdd: true,
+    playFirstSource: false,
+    playFirstSourceResolution: '1080p',
+    playFirstSourceMaxSizeGB: null,
+    // local preferences
+    trustThisDevice: true,
+    defaultPlayer: "Internal",
+    mainTheme: "dark-gray"
+};
+
 let userSettings = {
     addon_links: [],
-    user_preferences: {
-        saveKeyToCloud: true,
-        torboxApiKey: "",
-        saveAddonsToCloud: true,
-        parseAddonLinks: false,
-        playOnAdd: true,
-        playFirstSource: false,
-        playFirstSourceResolution: '1080p',
-        playFirstSourceMaxSizeGB: null,
-        // local preferences
-        trustThisDevice: true,
-        defaultPlayer: "Internal",
-        mainTheme: "dark-blue"
-    }
+    user_preferences: { ...DEFAULT_PREFERENCES }
 };
 
 function applyMainTheme(theme) {
@@ -49,28 +51,18 @@ export function getCurrentUserSettings() {
 }
 
 export function shouldPlayOnAdd() {
-    return !appState.currentUser || userSettings.user_preferences.playOnAdd !== false;
+    return userSettings.user_preferences.playOnAdd !== false;
 }
 
 export function getLibraryActionLabel() {
     return shouldPlayOnAdd() ? 'Play' : 'Add to library';
 }
 
-function updatePlayOnAddUI() {
-    const toggle = document.getElementById('play-on-add-toggle');
-    if (toggle) {
-        toggle.checked = shouldPlayOnAdd();
-        toggle.disabled = !appState.currentUser;
-    }
-    document.getElementById('play-on-add-login-hint')?.classList.toggle('hidden', Boolean(appState.currentUser));
-    const label = document.getElementById('add-library-label');
-    if (label) label.textContent = getLibraryActionLabel();
-}
-
 function updatePlayFirstSourceUI() {
     const preferences = userSettings.user_preferences;
     const toggle = document.getElementById('play-first-source-toggle');
     if (toggle) toggle.checked = preferences.playFirstSource;
+
     const options = document.getElementById('play-first-source-options');
     if (options) options.disabled = !preferences.playFirstSource;
     const resolution = document.getElementById('play-first-source-resolution');
@@ -81,9 +73,7 @@ function updatePlayFirstSourceUI() {
 
 // 3. New Setter: Updates preferences and auto-saves
 export async function updateUserPreference(key, value) {
-    if (key === 'playOnAdd' && !appState.currentUser) value = true;
     userSettings.user_preferences[key] = value;
-    if (key === 'playOnAdd') updatePlayOnAddUI();
     if (key.startsWith('playFirstSource')) updatePlayFirstSourceUI();
     if (key === 'mainTheme') applyMainTheme(value);
     await saveSettings({ syncCloud: key !== 'mainTheme' });
@@ -99,6 +89,13 @@ export async function updateUserPreference(key, value) {
 export async function initializeSettings() {
     console.log("INITIALIZING");
 
+    const storedSettings = sessionStorage.getItem('user_settings') || localStorage.getItem('user_settings');
+    const localSettings = storedSettings ? JSON.parse(storedSettings) : null;
+    const localPrefs = {
+        ...DEFAULT_PREFERENCES,
+        ...(localSettings?.user_preferences || {})
+    };
+
     if (appState.currentUser) {
         const { data: settings, error: settingsErr } = await supabase
             .from('user_data')
@@ -107,46 +104,36 @@ export async function initializeSettings() {
             .maybeSingle();
 
         if (settings && !settingsErr) {
-            const storedSettings = sessionStorage.getItem('user_settings') || localStorage.getItem('user_settings');
-            const localSettings = storedSettings ? JSON.parse(storedSettings) : null;
-
-            const cloudAddons = settings.addon_links || [];
-
-            if (settings.user_preferences?.homeCatalogs && !Array.isArray(settings.user_preferences.homeCatalogs)) {
-                delete userSettings.user_preferences.homeCatalogs;
+            const cloudPrefs = { ...(settings.user_preferences || {}) };
+            if (cloudPrefs.homeCatalogs && !Array.isArray(cloudPrefs.homeCatalogs)) {
+                delete cloudPrefs.homeCatalogs;
             }
 
-            // Update memory
-            userSettings.addon_links = cloudAddons;
-
-            const localPrefs = localSettings ? localSettings.user_preferences : userSettings.user_preferences;
-
+            userSettings.addon_links = settings.addon_links || [];
             userSettings.user_preferences = {
-                ...localPrefs, // Keep local defaults
-                ...settings.user_preferences,      // Overwrite with cloud settings
-
-                playOnAdd: settings.user_preferences?.playOnAdd ?? true,
-                torboxApiKey: settings.user_preferences?.torboxApiKey || localPrefs.torboxApiKey,
+                ...localPrefs,
+                ...cloudPrefs,
+                playOnAdd: cloudPrefs.playOnAdd ?? localPrefs.playOnAdd ?? true,
+                torboxApiKey: cloudPrefs.torboxApiKey || localPrefs.torboxApiKey,
+                trustThisDevice: localPrefs.trustThisDevice ?? true,
                 defaultPlayer: localPrefs.defaultPlayer ?? 'Internal',
-                mainTheme: localPrefs.mainTheme ?? 'dark-blue'
+                mainTheme: localPrefs.mainTheme ?? 'dark-gray'
             };
-        } else {
-
-            const storedSettings = sessionStorage.getItem('user_settings') || localStorage.getItem('user_settings');
-            if (storedSettings) {
-                userSettings = JSON.parse(storedSettings);
-            }
+        } else if (localSettings) {
+            userSettings = {
+                addon_links: localSettings.addon_links || [],
+                user_preferences: localPrefs
+            };
         }
-    } else {
-        const storedSettings = sessionStorage.getItem('user_settings') || localStorage.getItem('user_settings');
-        if (storedSettings) {
-            userSettings = JSON.parse(storedSettings);
-        }
+    } else if (localSettings) {
+        userSettings = {
+            addon_links: localSettings.addon_links || [],
+            user_preferences: localPrefs
+        };
     }
 
     // Existing saved settings may predate this preference. Guests always play on add.
     userSettings.user_preferences.playOnAdd = shouldPlayOnAdd();
-    updatePlayOnAddUI();
 
     // Supply defaults for accounts and devices saved before automatic selection existed.
     const preferences = userSettings.user_preferences;
@@ -162,20 +149,32 @@ export async function initializeSettings() {
     if (userSettings.user_preferences) {
         document.getElementById('cloud-key-toggle').checked = userSettings.user_preferences.saveKeyToCloud || false;
         document.getElementById('cloud-addons-toggle').checked = userSettings.user_preferences.saveAddonsToCloud || false;
+        document.getElementById('play-on-add-toggle').checked = userSettings.user_preferences.playOnAdd;
         document.getElementById('trust-device-toggle').checked = userSettings.user_preferences.trustThisDevice || false;
         document.getElementById('parse-links-toggle').checked = userSettings.user_preferences.parseAddonLinks || false;
 
-        const defaultPlayer = userSettings.user_preferences.defaultPlayer || 'Internal';
-        const playerButton = Array.from(document.querySelectorAll('#external-player-modal .external-player-btn'))
-            .find(button => button.dataset.player === defaultPlayer);
-        document.getElementById('select-player-label').textContent =
-            playerButton?.querySelector('.font-bold').textContent.trim() || 'Internal';
+        const playerSelect = document.getElementById('default-player-select');
+        if (playerSelect) {
+            const players = getSupportedExternalPlayers({ includeInternal: true });
+            playerSelect.replaceChildren(...players.map(({ value, label }) => {
+                const option = document.createElement('option');
+                option.value = value;
+                option.textContent = label;
+                return option;
+            }));
+
+            const defaultPlayer = userSettings.user_preferences.defaultPlayer || 'Internal';
+            playerSelect.value = players.some(player => player.value === defaultPlayer)
+                ? defaultPlayer
+                : 'Internal';
+        }
 
         const mainTheme = userSettings.user_preferences.mainTheme || 'dark-blue';
         userSettings.user_preferences.mainTheme = mainTheme;
         applyMainTheme(mainTheme);
     }
 
+    await saveSettings({ syncCloud: false });
     attachSettingsListeners();
 }
 
@@ -190,16 +189,15 @@ function attachSettingsListeners() {
         });
     });
 
-    document.getElementById('select-player-btn').addEventListener('click', () => {
-        openPlayerSelection(async (player, label) => {
-            try {
-                await updateUserPreference('defaultPlayer', player);
-                document.getElementById('select-player-label').textContent = label;
-            } catch (error) {
-                console.error('Failed to save default player:', error);
-                showToast('Failed to save default player.', 'error');
-            }
-        });
+    document.getElementById('default-player-select')?.addEventListener('change', async (e) => {
+        const previousPlayer = userSettings.user_preferences.defaultPlayer || 'Internal';
+        try {
+            await updateUserPreference('defaultPlayer', e.target.value);
+        } catch (error) {
+            e.target.value = previousPlayer;
+            console.error('Failed to save default player:', error);
+            showToast('Failed to save default player.', 'error');
+        }
     });
 
     document.getElementById('cloud-key-toggle').addEventListener('click', (e) => {
@@ -260,7 +258,6 @@ function attachSettingsListeners() {
 
 //#region Save Settings
 async function saveSettings({ syncCloud = true } = {}) {
-    userSettings.user_preferences.playOnAdd = shouldPlayOnAdd();
     const storage = getStorage();
 
     // Store based on trustDevice
@@ -364,14 +361,12 @@ export async function saveTorboxKey(key) {
     if (!key) return;
 
     userSettings.user_preferences.torboxApiKey = key;
-    updatePlayOnAddUI();
 
     await saveSettings();
 }
 export async function deleteTorboxKey() {
     // Wipe the key from local memory
     userSettings.user_preferences.torboxApiKey = "";
-    updatePlayOnAddUI();
 
     await saveSettings();
 }

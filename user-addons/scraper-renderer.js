@@ -114,7 +114,7 @@ export function showStreamPicker(mainTitle, addonResults = [], selectedMedia = n
         list.appendChild(clone);
     };
 
-    if (userAddons.length > 0) {
+    if (userAddons && userAddons.length > 0) {
         tabsContainer.classList.remove('hidden');
 
         userAddons.forEach((addon, index) => {
@@ -132,13 +132,13 @@ export function showStreamPicker(mainTitle, addonResults = [], selectedMedia = n
         tabsContainer.classList.add('hidden');
         list.innerHTML = `
             <div class="text-center py-10">
-                <p class="text-slate-400 font-bold">No Add-ons Installed</p>
-                <p class="text-xs text-slate-500 mt-2">Go to Settings to install stream providers.</p>
+                <p class="text-slate-400 font-bold">No Stream Providers Installed</p>
+                <p class="text-sm text-slate-500 mt-2">Add stream addons in the settings.</p>
             </div>
         `;
     }
 
-    modal.classList.remove('hidden');
+    modal.classList.replace('hidden', 'flex');
 
     const updateAddon = (result) => {
         // Ignore requests that belong to a picker replaced by a newer one.

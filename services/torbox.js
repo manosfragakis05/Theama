@@ -423,7 +423,7 @@ async function editTorboxInfo(torrentId) {
 }
 
 export function closeStreamPicker() {
-    document.getElementById('stream-picker-modal').classList.add('hidden');
+    document.getElementById('stream-picker-modal').classList.replace('flex', 'hidden');
 };
 //#endregion
 

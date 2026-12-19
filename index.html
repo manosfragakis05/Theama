@@ -13,7 +13,7 @@
         (function () {
             try {
                 const raw = sessionStorage.getItem('user_settings') || localStorage.getItem('user_settings');
-                const theme = raw ? JSON.parse(raw)?.user_preferences?.mainTheme : 'dark-blue';
+                const theme = raw ? JSON.parse(raw)?.user_preferences?.mainTheme : 'dark-gray';
                 if (theme === 'dark-gray') {
                     document.documentElement.dataset.theme = 'dark-gray';
                     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#111113');
@@ -126,12 +126,12 @@
 
     </svg>
 
-    <div id="pwa-splash" class="hidden fixed inset-0 z-[100] bg-slate-900 flex flex-col items-center justify-center">
+    <!--div id="pwa-splash" class="hidden fixed inset-0 z-[100] bg-slate-900 flex flex-col items-center justify-center">
         <div class="text-center">
             <img src="/pwa-icon.png" alt="Theama Logo"
                 class="w-24 h-24 mb-8 mx-auto rounded-2xl shadow-[0_0_15px_0px_rgba(59,130,246,0.5)] animate-fun-spin">
         </div>
-    </div>
+    </div-->
 
     <div id="app-layout" class="flex flex-col w-full h-full overflow-hidden">
 
@@ -242,7 +242,7 @@
                         <div class="artplayer-app w-full aspect-video"></div>
                         <button id="external-player-btn" type="button" aria-label="Open in external player"
                             title="Open in external player"
-                            class="hidden absolute top-3 right-14 z-40 flex h-11 w-11 items-center justify-center text-white drop-shadow-md transition-colors hover:text-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 md:!hidden">
+                            class="hidden absolute top-3 right-14 z-40 h-11 w-11 items-center justify-center text-white drop-shadow-md transition-colors hover:text-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 md:!hidden">
                             <svg class="h-6 w-6" aria-hidden="true" fill="none" stroke="currentColor"
                                 viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -251,7 +251,7 @@
                             </svg>
                         </button>
                         <button id="close-player-btn" type="button" aria-label="Close player" title="Close player"
-                            class="hidden absolute top-3 right-3 z-40 flex h-11 w-11 items-center justify-center text-white drop-shadow-md transition-colors hover:text-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                            class="hidden absolute top-3 right-3 z-40 h-11 w-11 items-center justify-center text-white drop-shadow-md transition-colors hover:text-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
                             <svg class="h-6 w-6" aria-hidden="true" fill="none" stroke="currentColor"
                                 viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -379,7 +379,7 @@
                         <div id="app-library-info-text" class="text-center text-slate-500 mt-10">Loading your library...
                         </div>
                         <button id="app-library-login-btn" type="button" data-library-settings
-                            class="block mx-auto mt-4 mb-6 rounded-xl bg-blue-600 px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-blue-500">
+                            class="btn-blue block mx-auto mt-4 mb-6 font-bold">
                             Log In
                         </button>
                         <div id="app-library-list" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4"></div>
@@ -388,7 +388,7 @@
                     <div id="cloud-panel" aria-labelledby="cloud-tab" tabindex="0" class="hidden">
                         <div id="library-info-text" class="text-center text-slate-500 mt-10">Loading your cloud...</div>
                         <button id="link-torbox-btn" type="button" data-library-settings
-                            class="block mx-auto mt-4 mb-6 rounded-xl bg-blue-600 px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-blue-500">
+                            class="btn-blue block mx-auto mt-4 mb-6 font-bold">
                             Link TorBox
                         </button>
 
@@ -586,9 +586,8 @@
                                 <p id="profile-watchlists-description">The films and series you want to come back to.
                                 </p>
                             </div>
-                            <button id="profile-create-list-btn" type="button"
-                                class="profile-button profile-button-primary"
-                                onclick="document.getElementById('create-list-modal').classList.remove('hidden')">
+                            <button id="profile-create-list-btn" type="button" class="btn-blue"
+                                onclick="document.getElementById('create-list-modal').classList.replace('hidden', 'flex')">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"
                                     aria-hidden="true">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -852,7 +851,7 @@
                                 </div>
 
                                 <button id="submit" type="submit"
-                                    class="bg-blue-600 hover:bg-blue-500 text-white px-6 py-3 rounded-xl transition-all font-bold text-sm shadow-[0_0_15px_rgba(37,99,235,0.2)]">
+                                    class="btn-blue !font-bold shadow-[0_0_15px_rgba(37,99,235,0.2)]">
                                     Create Account
                                 </button>
 
@@ -871,7 +870,7 @@
                             </form>
 
                             <div id="settings-logged-in-info"
-                                class="hidden md:w-72 flex flex-col justify-center border-t md:border-t-0 md:border-l border-slate-700/50 pt-6 md:pt-0 md:pl-8">
+                                class="hidden md:w-72 flex-col justify-center border-t md:border-t-0 md:border-l border-slate-700/50 pt-6 md:pt-0 md:pl-8">
                                 <div class="mb-4">
                                     <h3 class="font-bold text-white text-lg">Sign Out</h3>
                                     <p class="text-sm text-slate-400 mt-1">Disconnect this device and clear local data.
@@ -938,7 +937,7 @@
 
                                 <form id="torbox-auth-form" class="flex flex-col gap-3">
                                     <button id="torbox-pair-btn" type="button"
-                                        class="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-wait text-white py-3 rounded-xl transition-all font-bold text-sm shadow-[0_0_15px_rgba(37,99,235,0.2)]">
+                                        class="w-full btn-blue disabled:opacity-50 disabled:cursor-not-allowed text-white py-3 rounded-xl transition-all font-bold">
                                         Pair with TorBox
                                     </button>
 
@@ -1008,7 +1007,7 @@
                                             class="font-bold text-blue-400 hover:text-blue-300 break-all"></a>
                                     </div>
                                     <button id="anilist-connect-btn" type="button" disabled
-                                        class="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white py-3 rounded-xl transition-all font-bold text-sm">
+                                        class="w-full btn-blue disabled:opacity-50 disabled:cursor-not-allowed text-white py-3 rounded-xl transition-all font-bold">
                                         Connect with AniList
                                     </button>
                                     <button id="anilist-disconnect-btn" type="button"
@@ -1053,12 +1052,8 @@
 
                             <label class="flex items-center justify-between gap-3 py-3 cursor-pointer select-none">
                                 <span class="text-white font-medium text-base">Play immediately after adding to library
-                                    <span id="play-on-add-login-hint" class="block text-xs text-slate-400 mt-1">Sign in
-                                        to turn this off.</span>
                                 </span>
-                                <input type="checkbox" id="play-on-add-toggle"
-                                    class="custom-toggle disabled:opacity-50 disabled:cursor-not-allowed"
-                                    aria-describedby="play-on-add-login-hint" checked disabled>
+                                <input type="checkbox" id="play-on-add-toggle" class="custom-toggle">
                             </label>
 
                             <label class="flex items-center justify-between gap-3 py-3 cursor-pointer select-none">
@@ -1129,7 +1124,7 @@
                             </div>
 
                             <div class="flex items-center justify-between gap-3 py-3">
-                                <span id="default-player-label" class="text-white font-medium text-base">
+                                <span class="text-white font-medium text-base">
                                     Customize Home Page
                                 </span>
                                 <button id="customize-addon-btn" type="button" aria-controls="catalog-settings-page"
@@ -1153,21 +1148,10 @@
 
                         <div class="bg-slate-800/40 border border-slate-700/50 p-6 py-3 rounded-2xl shadow-lg">
 
-                            <div class="flex items-center justify-between gap-3 py-3">
-                                <span id="default-player-label" class="text-white font-medium text-base">
-                                    Default Player
-                                </span>
-                                <button id="select-player-btn" type="button"
-                                    aria-labelledby="default-player-label select-player-label"
-                                    class="inline-flex min-h-11 min-w-0 max-w-[60%] items-center justify-between gap-3 rounded-xl border border-blue-500/30 bg-blue-500/10 px-3.5 py-2.5 text-sm font-semibold text-blue-300 shadow-sm transition-colors hover:border-blue-500/60 hover:bg-blue-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900">
-                                    <span id="select-player-label" class="truncate">Internal</span>
-                                    <svg class="h-4 w-4 shrink-0" aria-hidden="true" fill="none" stroke="currentColor"
-                                        viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="m6 9 6 6 6-6">
-                                        </path>
-                                    </svg>
-                                </button>
+                            <div class="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+                                <span class="min-w-0 text-white font-medium text-base">Default Player</span>
+                                <select id="default-player-select" class="ui-select w-fit max-w-full truncate">
+                                </select>
                             </div>
 
                             <div class="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
@@ -1629,7 +1613,7 @@
                         class="relative flex min-w-0 max-w-[45%] shrink-0 items-center border-r border-slate-700 pr-3 pb-2 empty:hidden">
                     </div>
                     <div id="library-torrent-select" role="group" aria-label="Source"
-                        class="hidden draggable-row flex min-w-0 flex-1 items-center gap-2 overflow-x-auto custom-scrollbar overscroll-x-contain pb-2 cursor-grab active:cursor-grabbing select-none">
+                        class="draggable-row flex min-w-0 flex-1 items-center gap-2 overflow-x-auto custom-scrollbar overscroll-x-contain pb-2 cursor-grab active:cursor-grabbing select-none">
                     </div>
                 </div>
                 <div id="picker-source-details" role="group" aria-label="Source details"
@@ -1691,7 +1675,7 @@
                     class="absolute inset-0 h-full w-full object-cover transition-opacity md:group-hover:opacity-60 md:group-focus-within:opacity-60"
                     alt="">
                 <span
-                    class="picker-episode-watched pointer-events-none absolute right-2 top-2 z-20 hidden h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg flex"
+                    class="picker-episode-watched pointer-events-none absolute right-2 top-2 z-20 hidden h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg"
                     role="img" aria-label="Watched" title="Watched">
                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
                         <path d="m5 12 4 4L19 6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
@@ -1772,7 +1756,7 @@
     </template>
 
     <div id="stream-picker-modal"
-        class="hidden fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6">
+        class="hidden fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm items-center justify-center p-4 sm:p-6">
 
         <div
             class="bg-slate-800 rounded-2xl w-full max-w-2xl flex flex-col shadow-2xl border border-slate-700 max-h-[85dvh] overflow-hidden">
@@ -1814,7 +1798,6 @@
             style="--picker-gradient-start: 10%; --picker-gradient-end: 90%;"
             class="pointer-events-none absolute inset-x-0 top-0 h-auto w-full [&:not([src])]:hidden">
 
-        <!-- Replace -mt-... on the content wrapper with pt-... (lower the vh values to move everything higher up) -->
         <div class="max-w-7xl mx-auto lg:mx-0 px-4 sm:px-6 relative z-10 bg-transparent pt-[20vh] md:pt-[28vh] pb-20">
             <div class="flex flex-col md:flex-row gap-8 md:gap-12 items-center md:items-start">
 
@@ -1854,7 +1837,7 @@
                     </div>
 
                     <div id="media-cast">
-                        <p id="detail-cast" class="text-slate-300 text-base font-medium italic mb-4 text-lg">
+                        <p id="detail-cast" class="text-slate-300 text-base font-medium italic mb-4">
                             Cast
                         </p>
                     </div>
@@ -1862,14 +1845,14 @@
                     <div id="media-action"
                         class="flex flex-wrap items-center justify-center md:justify-start gap-4 mt-8 w-full max-w-4xl">
                         <button id="add-library-btn" type="button"
-                            class="inline-flex min-h-12 flex-none cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-3 text-[18px] font-medium leading-5 tracking-normal antialiased shadow-lg shadow-black/10 active:scale-[0.98] sm:px-5">
+                            class="inline-flex min-h-12 flex-none cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-3 text-[16px] font-bold leading-5 tracking-normal antialiased shadow-lg shadow-black/10 active:scale-[0.98] sm:px-5">
                             <span id="add-library-label">Play</span>
                         </button>
 
                         <div id="detail-watchlist-dropdown" class="relative inline-flex">
                             <button id="btn-add-watchlist" type="button" aria-expanded="false" aria-haspopup="menu"
                                 aria-controls="detail-watchlist-menu"
-                                class="inline-flex min-h-12 flex-none cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-3 text-[15px] font-medium leading-5 tracking-normal antialiased shadow-lg shadow-black/10 active:scale-[0.98] sm:px-5">
+                                class="inline-flex min-h-12 flex-none cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-3 text-[16px] font-medium leading-5 tracking-normal antialiased shadow-lg shadow-black/10 active:scale-[0.98] sm:px-5">
                                 <span>Add to watchlist</span>
                                 <svg id="detail-watchlist-chevron"
                                     class="season-dropdown-icon h-4 w-4 shrink-0 transition-transform duration-200"
@@ -2058,7 +2041,7 @@
                     Sources...</span>
             </div>
 
-            <div class="panel-content flex flex-col gap-3 w-full hidden"></div>
+            <div class="panel-content flex flex-col gap-3 w-full"></div>
         </div>
     </template>
 
@@ -2191,7 +2174,7 @@
     </template>
 
     <div id="edit-list-modal"
-        class="hidden fixed inset-0 z-[110] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6">
+        class="hidden fixed inset-0 z-[110] bg-black/80 backdrop-blur-sm items-center justify-center p-4 sm:p-6">
         <div
             class="bg-slate-800 rounded-2xl w-full max-w-sm flex flex-col border border-slate-700 shadow-2xl max-h-[85dvh] overflow-hidden">
 
@@ -2244,13 +2227,13 @@
 
     <!-- Edit Wathclists Popup -->
     <div id="create-list-modal"
-        class="hidden fixed inset-0 z-[110] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6">
+        class="hidden fixed inset-0 z-[110] bg-black/80 backdrop-blur-sm items-center justify-center p-4 sm:p-6">
         <div
             class="bg-slate-800 rounded-2xl w-full max-w-sm flex flex-col border border-slate-700 shadow-2xl max-h-[85dvh] overflow-hidden">
 
             <div class="flex items-center justify-between p-4 border-b border-slate-700 bg-slate-800/50 shrink-0">
                 <h3 class="font-bold text-lg text-white truncate pr-4">Create New List</h3>
-                <button onclick="document.getElementById('create-list-modal').classList.add('hidden')"
+                <button onclick="document.getElementById('create-list-modal').classList.replace('flex','hidden')"
                     class="text-slate-400 hover:text-white bg-slate-700/30 hover:bg-slate-700 p-2 rounded-full transition-colors shrink-0 outline-none">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12">
@@ -2279,7 +2262,7 @@
                 </label>
 
                 <button id="submit-new-list-btn"
-                    class="w-full bg-blue-600 hover:bg-blue-500 text-white py-3.5 rounded-xl transition-all font-bold text-sm shadow-[0_0_15px_rgba(37,99,235,0.2)]">
+                    class="w-full btn-blue text-white py-3 rounded-xl transition-all font-bold">
                     Create List
                 </button>
             </div>
@@ -2375,7 +2358,7 @@
                     alt="Poster">
 
                 <button
-                    class="remove-btn hidden absolute top-2 right-2 w-7 h-7 bg-black/60 hover:bg-red-600 backdrop-blur rounded-full flex items-center justify-center text-white opacity-0 group-hover:opacity-100 transition-all z-10"
+                    class="remove-btn hidden absolute top-2 right-2 w-7 h-7 bg-black/60 hover:bg-red-600 backdrop-blur rounded-full items-center justify-center text-white opacity-0 group-hover:opacity-100 transition-all z-10"
                     title="Remove">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12">
@@ -2417,108 +2400,6 @@
             </svg>
         </button>
     </template>
-
-    <div id="external-player-modal"
-        class="hidden fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6">
-        <div
-            class="bg-slate-800 rounded-2xl w-full max-w-sm flex flex-col border border-slate-700 shadow-2xl max-h-[85dvh] overflow-hidden">
-
-            <div class="flex items-center justify-between p-4 border-b border-slate-700 bg-slate-800/50 shrink-0">
-                <h3 class="font-bold text-lg text-white truncate pr-4">Open in App...</h3>
-
-                <button id="close-external-player-btn"
-                    onclick="document.getElementById('external-player-modal').classList.add('hidden')"
-                    class="text-slate-400 hover:text-white bg-slate-700/30 hover:bg-slate-700 p-2 rounded-full transition-colors shrink-0 outline-none">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12">
-                        </path>
-                    </svg>
-                </button>
-            </div>
-
-            <div
-                class="flex-1 p-4 flex flex-col gap-3 bg-slate-900/50 overflow-y-auto custom-scrollbar overscroll-contain">
-
-                <button data-player="Internal"
-                    class="external-player-btn hidden flex items-center gap-4 p-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 transition text-left group">
-                    <div
-                        class="w-12 h-12 bg-gradient-to-br from-slate-500 to-slate-700 rounded-lg flex items-center justify-center text-white font-black shadow-lg">
-                        INT</div>
-                    <div>
-                        <div class="font-bold text-white">Internal</div>
-                        <div class="text-xs text-slate-400">Play inside Theama</div>
-                    </div>
-                </button>
-
-                <button data-player="vlc"
-                    class="external-player-btn flex items-center gap-4 p-3 rounded-xl bg-slate-800 hover:bg-orange-600/20 border border-slate-700 hover:border-orange-500 transition text-left group">
-                    <div
-                        class="w-12 h-12 bg-gradient-to-br from-orange-400 to-orange-600 rounded-lg flex items-center justify-center text-white font-black shadow-lg">
-                        VLC</div>
-                    <div>
-                        <div class="font-bold text-white group-hover:text-orange-400 transition">VLC Player</div>
-                        <div class="text-xs text-slate-400">iOS, Android</div>
-                    </div>
-                </button>
-
-                <button data-player="potplayer"
-                    class="external-player-btn flex items-center gap-4 p-3 rounded-xl bg-slate-800 hover:bg-green-600/20 border border-slate-700 hover:border-green-500 transition text-left group">
-                    <div
-                        class="w-12 h-12 bg-gradient-to-br from-green-400 to-green-600 rounded-lg flex items-center justify-center text-white font-black shadow-lg">
-                        POT</div>
-                    <div>
-                        <div class="font-bold text-white group-hover:text-orange-400 transition">Potplayer</div>
-                        <div class="text-xs text-slate-400">Windows</div>
-                    </div>
-                </button>
-
-                <button data-player="infuse"
-                    class="external-player-btn flex items-center gap-4 p-3 rounded-xl bg-slate-800 hover:bg-red-600/20 border border-slate-700 hover:border-red-500 transition text-left group">
-                    <div
-                        class="w-12 h-12 bg-gradient-to-br from-red-500 to-red-700 rounded-lg flex items-center justify-center text-white font-black shadow-lg">
-                        INF</div>
-                    <div>
-                        <div class="font-bold text-white group-hover:text-red-400 transition">Infuse</div>
-                        <div class="text-xs text-slate-400">iOS, Mac</div>
-                    </div>
-                </button>
-
-                <button data-player="outplayer"
-                    class="external-player-btn flex items-center gap-4 p-3 rounded-xl bg-slate-800 hover:bg-blue-600/20 border border-slate-700 hover:border-blue-500 transition text-left group">
-                    <div
-                        class="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg flex items-center justify-center text-white font-black shadow-lg">
-                        OUT</div>
-                    <div>
-                        <div class="font-bold text-white group-hover:text-blue-400 transition">Outplayer</div>
-                        <div class="text-xs text-slate-400">iOS only</div>
-                    </div>
-                </button>
-
-                <button data-player="mxplayer"
-                    class="external-player-btn flex items-center gap-4 p-3 rounded-xl bg-slate-800 hover:bg-sky-600/20 border border-slate-700 hover:border-sky-500 transition text-left group">
-                    <div
-                        class="w-12 h-12 bg-gradient-to-br from-sky-400 to-blue-600 rounded-lg flex items-center justify-center text-white font-black shadow-lg">
-                        MX</div>
-                    <div>
-                        <div class="font-bold text-white group-hover:text-sky-400 transition">MX Player</div>
-                        <div class="text-xs text-slate-400">Android only</div>
-                    </div>
-                </button>
-
-                <button data-player="iina"
-                    class="external-player-btn flex items-center gap-4 p-3 rounded-xl bg-slate-800 hover:bg-slate-600/50 border border-slate-700 hover:border-slate-400 transition text-left group">
-                    <div
-                        class="w-12 h-12 bg-gradient-to-br from-slate-600 to-slate-800 rounded-lg flex items-center justify-center text-white font-black shadow-lg">
-                        IINA</div>
-                    <div>
-                        <div class="font-bold text-white group-hover:text-slate-300 transition">IINA</div>
-                        <div class="text-xs text-slate-400">macOS only</div>
-                    </div>
-                </button>
-
-            </div>
-        </div>
-    </div>
 
     <div id="toast-container"
         class="fixed z-[9999] flex flex-col gap-3 pointer-events-none items-end top-[max(1.25rem,env(safe-area-inset-top))] right-[max(1.25rem,env(safe-area-inset-right))]">

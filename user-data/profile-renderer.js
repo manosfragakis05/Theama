@@ -94,7 +94,7 @@ export function renderMediaCards(mediaData, trackId, onRemoveClick = null, onCar
 
         // Remove Button
         if (onRemoveClick && removeBtn) {
-            removeBtn.classList.remove('hidden');
+            removeBtn.classList.replace('hidden', 'flex');
             removeBtn.onclick = (e) => {
                 e.stopPropagation();
                 onRemoveClick(media.media_id);
@@ -283,7 +283,7 @@ export function getNewListInput() {
 export function clearNewListInput() {
     document.getElementById('new-list-input').value = '';
     document.getElementById('new-list-private').checked = false;
-    document.getElementById('create-list-modal').classList.add('hidden');
+    document.getElementById('create-list-modal').classList.replace('flex','hidden');
 }
 
 export function showEditListModal(list, onSave, onDelete) {

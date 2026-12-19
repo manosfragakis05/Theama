@@ -11,6 +11,7 @@ export function getScrapingProviders() {
 export async function loadAllAddonsParallel(type, id, season = null, episode = null, onAddonLoaded = null) {
     if (type === "tv") type = "series";
     const userAddons = getScrapingProviders();
+    if (!userAddons) return;
     const pathId = getStreamPathId(type, id, season, episode);
 
     return Promise.all(userAddons.map(async addon => {
