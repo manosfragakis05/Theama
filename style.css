@@ -137,6 +137,37 @@ textarea:focus-visible {
     outline-offset: 3px;
 }
 
+.btn-blue {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.55rem 1rem;
+    border-radius: 0.75rem;
+    background-color: #2563eb;
+    color: #ffffff;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.25;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: background-color 150ms ease, opacity 150ms ease;
+}
+
+.btn-blue:hover:not(:disabled) {
+    background-color: #3b82f6;
+}
+
+.btn-blue:focus-visible {
+    outline: 2px solid #93bbff;
+    outline-offset: 2px;
+}
+
+.btn-blue:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
 /* Custom <select> picker */
 select,
 ::picker(select) {

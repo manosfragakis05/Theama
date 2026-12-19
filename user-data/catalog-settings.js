@@ -10,6 +10,20 @@ export const DEFAULT_HOME_CATALOG_IDS = [
 ];
 
 let cachedWatchlists = [];
+let draftCatalogIds = [];
+
+function hasPendingChanges() {
+    const saved = getConfiguredHomeCatalogIds();
+    if (draftCatalogIds.length !== saved.length) return true;
+    return draftCatalogIds.some((id, index) => id !== saved[index]);
+}
+
+function updateSaveButtonState() {
+    const saveBtn = document.getElementById('save-home-catalogs-btn');
+    if (saveBtn) {
+        saveBtn.disabled = !hasPendingChanges();
+    }
+}
 
 // Fetch only list metadata (id, name, is_private) from the `lists` table
 export async function loadWatchlistsForCatalogSettings() {
@@ -109,6 +123,7 @@ export async function openCatalogSettingsPage() {
     document.getElementById('catalog-settings-title')?.focus();
 
     await loadWatchlistsForCatalogSettings();
+    draftCatalogIds = getConfiguredHomeCatalogIds();
     renderCatalogSettings();
 }
 
@@ -165,7 +180,7 @@ export function renderCatalogSettings() {
     populateAddonFilterDropdown(addonSelect, registry);
 
     const selectedSource = addonSelect?.value || '';
-    const activeIds = getConfiguredHomeCatalogIds();
+    const activeIds = draftCatalogIds;
     const activeSet = new Set(activeIds);
 
     // Render Active (Ordered) List
@@ -210,6 +225,8 @@ export function renderCatalogSettings() {
             availableContainer.appendChild(createAvailableRowElement(item));
         });
     }
+
+    updateSaveButtonState();
 }
 
 function createActiveRowElement(item, index, total) {
@@ -291,32 +308,46 @@ function createAvailableRowElement(item) {
 }
 
 // State Mutations + Auto-Sync to Supabase
-async function saveCatalogOrder(newIds) {
-    await updateUserPreference('homeCatalogs', newIds);
-    markDirty('home:catalogs', 'home-page');
+
+// State Mutations (updates local draft only)
+async function saveCatalogOrder(ids = draftCatalogIds) {
+    const saveBtn = document.getElementById('save-home-catalogs-btn');
+    if (saveBtn) saveBtn.disabled = true;
+
+    try {
+        await updateUserPreference('homeCatalogs', [...ids]);
+        draftCatalogIds = [...ids];
+        markDirty('home:catalogs', 'home-page');
+        showToast('Home catalogs saved.', 'success');
+    } catch (err) {
+        console.error('Failed to save home catalogs:', err);
+        showToast('Failed to save home catalogs.', 'error');
+    } finally {
+        renderCatalogSettings(); // Re-syncs Save button disabled state
+    }
+}
+
+function addCatalogToHome(catalogId) {
+    if (draftCatalogIds.includes(catalogId)) return;
+    draftCatalogIds.push(catalogId);
     renderCatalogSettings();
 }
 
-async function addCatalogToHome(catalogId) {
-    const current = getConfiguredHomeCatalogIds();
-    if (current.includes(catalogId)) return;
-    current.push(catalogId);
-    await saveCatalogOrder(current);
+function removeCatalogFromHome(catalogId) {
+    draftCatalogIds = draftCatalogIds.filter((id) => id !== catalogId);
+    renderCatalogSettings();
 }
 
-async function removeCatalogFromHome(catalogId) {
-    const current = getConfiguredHomeCatalogIds().filter((id) => id !== catalogId);
-    await saveCatalogOrder(current);
-}
-
-async function moveCatalog(catalogId, delta) {
-    const current = getConfiguredHomeCatalogIds();
-    const index = current.indexOf(catalogId);
+function moveCatalog(catalogId, delta) {
+    const index = draftCatalogIds.indexOf(catalogId);
     const targetIndex = index + delta;
-    if (index === -1 || targetIndex < 0 || targetIndex >= current.length) return;
+    if (index === -1 || targetIndex < 0 || targetIndex >= draftCatalogIds.length) return;
 
-    [current[index], current[targetIndex]] = [current[targetIndex], current[index]];
-    await saveCatalogOrder(current);
+    [draftCatalogIds[index], draftCatalogIds[targetIndex]] = [
+        draftCatalogIds[targetIndex],
+        draftCatalogIds[index],
+    ];
+    renderCatalogSettings();
 }
 
 // Pointer-Based Drag-and-Place
@@ -352,16 +383,16 @@ function initPointerReorder(container) {
         container.insertBefore(draggedRow, nextSibling || null);
     });
 
-    const finishDrag = async () => {
+    const finishDrag = () => {
         if (!draggedRow) return;
         draggedRow.classList.remove('ring-2', 'ring-blue-500', 'bg-slate-800', 'z-10');
         draggedRow = null;
 
-        const orderedIds = Array.from(container.querySelectorAll('.catalog-sort-row'))
+        draftCatalogIds = Array.from(container.querySelectorAll('.catalog-sort-row'))
             .map((el) => el.dataset.catalogId)
             .filter(Boolean);
 
-        await saveCatalogOrder(orderedIds);
+        updateSaveButtonState();
     };
 
     container.addEventListener('pointerup', finishDrag);
@@ -379,6 +410,10 @@ export function initCatalogSettings() {
 
     document.getElementById('catalog-settings-addon-select')?.addEventListener('change', () => {
         renderCatalogSettings();
+    });
+
+    document.getElementById('save-home-catalogs-btn')?.addEventListener('click', () => {
+        if (hasPendingChanges()) saveCatalogOrder();
     });
 
     document.getElementById('reset-home-catalogs-btn')?.addEventListener('click', async () => {

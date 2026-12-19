@@ -191,7 +191,6 @@ function checkAuth() {
     const connectedActions = document.getElementById('torbox-connected-actions');
 
     const libraryText = document.getElementById('library-info-text');
-    document.getElementById('link-torbox-btn')?.classList.toggle('hidden', Boolean(key));
 
     if (key) {
         cancelTorboxPairing();
@@ -200,12 +199,14 @@ function checkAuth() {
         disconnectedBadge.classList.add('hidden');
         authForm.classList.add('hidden');
         connectedActions.classList.remove('hidden');
+        document.getElementById('link-torbox-btn')?.classList.add('hidden');
     } else {
         // User is disconnected
         connectedBadge.classList.add('hidden');
         disconnectedBadge.classList.remove('hidden');
         authForm.classList.remove('hidden');
         connectedActions.classList.add('hidden');
+        document.getElementById('link-torbox-btn')?.classList.remove('hidden');
 
         libraryText.innerText = 'Link TorBox to view your cloud library.';
         libraryText.classList.remove('hidden');

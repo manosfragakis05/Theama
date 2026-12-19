@@ -140,7 +140,7 @@ async function saveMediaToList(mediaData, list) {
     }
 }
 
-// Delete media, removes the relation instead of the global media
+// Delete media, removes the relation
 async function removeMediaFromList(mediaId, list) {
     if (appState.currentUser) {
         const { error } = await supabase
@@ -239,12 +239,10 @@ export async function shareMyProfile() {
 
 
 //#region Profile actions
-export async function renderPersonalProfile(isCurrent = () => !new URLSearchParams(window.location.search).has('user')) {
-    if (!isCurrent()) return;
+export async function renderPersonalProfile() {
     const [customLists, favList] = await Promise.all([
         getAvailableCustomLists(), getFavouritesList()
     ]);
-    if (!isCurrent()) return;
 
     let allUserMovies = [];
     if (appState.currentUser) {
@@ -263,7 +261,6 @@ export async function renderPersonalProfile(isCurrent = () => !new URLSearchPara
             ...item.global_media
         }));
     }
-    if (!isCurrent()) return;
     showPersonalProfile(appState.currentUser?.user_metadata?.username || 'Guest');
     renderAllWatchlists(customLists, openEditListModal);
 
@@ -273,7 +270,6 @@ export async function renderPersonalProfile(isCurrent = () => !new URLSearchPara
         const mediaData = appState.currentUser
             ? allUserMovies.filter(media => media.list_id === list.id)
             : await getListMedia(list);
-        if (!isCurrent()) return;
 
         renderMediaCards(mediaData, trackId, async mediaId => {
             await handleRemoveMedia(mediaId, list);
@@ -371,6 +367,7 @@ export async function addToWatchlist(list, mediaData) {
             showToast(`This is already in ${list.name}.`, "info");
         } else if (result.status === 'success') {
             showToast(`Added ${mediaData.title} to ${list.name}!`, "success");
+            await refreshWatchlistTrack(list);
         }
     } catch (err) {
         console.error("Unexpected error saving media:", err);
@@ -469,6 +466,43 @@ export async function getWatchlistIdsForMedia(mediaObject) {
     if (error) return new Set();
 
     return savedListIds;
+}
+
+function getTrackId(list) {
+    return list.name.toLowerCase() === 'favourites'
+        ? 'watchlist-track-favourites'
+        : `watchlist-track-${list.id}`;
+}
+
+export async function refreshWatchlistTrack(list) {
+    if (!list) return;
+
+    const profilePage = document.getElementById('profile-page');
+    if (profilePage?.dataset.public === 'true') return;
+
+    const trackId = getTrackId(list);
+    if (!document.getElementById(trackId)) return;
+
+    const mediaData = await getListMedia(list);
+
+    renderMediaCards(
+        mediaData,
+        trackId,
+        async mediaId => {
+            await handleRemoveMedia(mediaId, list);
+            await refreshWatchlistTrack(list);
+        },
+        media => {
+            openMasterDetail({
+                id: media.media_id,
+                tmdbId: media.tmdb_id,
+                type: media.media_type,
+                title: media.title,
+                poster: media.poster_path,
+                baseUrl: media.base_url || null
+            });
+        }
+    );
 }
 
 export { syncLocalFavouritesToCloud };

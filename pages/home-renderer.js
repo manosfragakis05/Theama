@@ -39,7 +39,7 @@ export function renderHomeCatalogs(root, catalogs = []) {
         const catalog = {
             ...sourceConfig,
             containerId,
-            title: entry.title,
+            title: `${entry.title} - ${entry.source}`,
             addonName: entry.source,
             type: sourceConfig.type || entry.type,
             items,
