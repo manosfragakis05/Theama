@@ -80,7 +80,15 @@ export async function openPicker(libraryData, tmdbId, title, source = 'app-libra
     picker.querySelector('#picker-description').textContent = '';
     updatePlayButtonLabel('Play');
 
-    for (const selector of ['#picker-rating', '#picker-year', '#picker-runtime', '#picker-cast']) {
+    const ratingEl = picker.querySelector('#picker-rating');
+    const ratingValueEl = picker.querySelector('#picker-rating-value');
+    const ratingLogoEl = ratingEl?.querySelector('[data-rating-logo]');
+    if (ratingValueEl) ratingValueEl.textContent = '';
+    ratingLogoEl?.classList.add('hidden');
+    ratingEl?.classList.remove('inline-flex');
+    ratingEl?.classList.add('hidden');
+
+    for (const selector of ['#picker-year', '#picker-runtime', '#picker-cast']) {
         const el = picker.querySelector(selector);
         el.textContent = '';
         el.classList.add('hidden');
@@ -181,11 +189,19 @@ export async function openPicker(libraryData, tmdbId, title, source = 'app-libra
         fallbackImage
     });
 
+    const resolvedMetadata = formattedMetadata
+        ? { ...formattedMetadata, ratingSource: detectRatingSource(formattedMetadata, libraryData.baseUrl) }
+        : formattedMetadata;
+
     if (isAppLibrary && userId && libraryData?.lookupIds?.length) {
-        const serializedMeta = serializeMetadataForCache(formattedMetadata);
+        const serializedMeta = serializeMetadataForCache(resolvedMetadata);
         const serializedSeasonMeta = seasonData === formattedMetadata
             ? serializedMeta
-            : serializeMetadataForCache(seasonData);
+            : serializeMetadataForCache(
+                seasonData
+                    ? { ...seasonData, ratingSource: detectRatingSource(seasonData, null) }
+                    : null
+            );
 
         void saveCachedMediaFolder(userId, libraryData.lookupIds, {
             tmdbId: resolvedTmdbId,
@@ -199,7 +215,7 @@ export async function openPicker(libraryData, tmdbId, title, source = 'app-libra
     }
 
     const pickerData = applyWatchProgress(staticPickerData, watchProgress);
-    renderPickerUI(pickerData, list, formattedMetadata, cachedFolder?.preferredSourceKey ?? null);
+    renderPickerUI(pickerData, list, resolvedMetadata, cachedFolder?.preferredSourceKey ?? null);
     await renderWatchlistDropdown({ ...formattedMetadata, ...libraryData, tmdbId: resolvedTmdbId }, source, generation);
 }
 
@@ -1317,11 +1333,39 @@ function closeEpisodeMenus() {
         .forEach(menu => menu.hidePopover());
 }
 
+function detectRatingSource(meta, baseUrl) {
+    if (!meta || !Number.isFinite(meta.rating)) return null;
+
+    // 1. Explicit source (set by metadata.js or persisted in cache)
+    if (meta.ratingSource === 'tmdb' || meta.ratingSource === 'imdb' || meta.ratingSource === 'addon') {
+        return meta.ratingSource;
+    }
+
+    // 2. Fresh raw payload inspection (before serializeMetadataForCache strips raw)
+    if (meta.raw && typeof meta.raw === 'object') {
+        const hasTmdbVote = Number.isFinite(meta.raw.vote_average);
+        const hasAddonImdb = meta.raw.imdbRating != null && String(meta.raw.imdbRating).trim() !== '';
+        if (hasTmdbVote && !hasAddonImdb) return 'tmdb';
+        if (hasAddonImdb && !hasTmdbVote) return 'imdb';
+    }
+
+    // 3. Conservative fallback (e.g., older cached folders with stripped raw)
+    return baseUrl ? 'imdb' : 'tmdb';
+}
+
+const RESOLUTION_BADGE_ICONS = [
+    { pattern: /^(?:4k|2160p|uhd)$/i, src: '/public/full-hd-4k-icon.svg' },
+    { pattern: /^(?:1080[pi]?|fhd)$/i, src: '/public/hd-1080-icon.svg' }
+];
+
+function getResolutionIcon(value) {
+    return RESOLUTION_BADGE_ICONS.find(entry => entry.pattern.test(value))?.src || null;
+}
+
 function renderPickerSourceBadges(sourceData, episodeSize = null) {
     const container = document.getElementById('picker-source-details');
     const template = document.getElementById('picker-source-badge-template');
     container.replaceChildren();
-    console.log(episodeSize);
     if (!sourceData) return;
 
     const fields = [
@@ -1344,21 +1388,39 @@ function renderPickerSourceBadges(sourceData, episodeSize = null) {
             } else {
                 value = null;
             }
-
         } else {
             value = sourceData[field];
         }
 
         const values = Array.isArray(value) ? value : [value];
 
-        for (const text of values) {
-            if (typeof text !== 'string' || !text.trim()) continue;
+        for (const rawText of values) {
+            if (typeof rawText !== 'string') continue;
+            const text = rawText.trim();
+            if (!text) continue;
+
             const badge = template.content.firstElementChild.cloneNode(true);
-            badge.textContent = text;
+            const iconEl = badge.querySelector('.picker-source-badge-icon');
+            const labelEl = badge.querySelector('.picker-source-badge-label');
+            const iconSrc = field === 'resolution' ? getResolutionIcon(text) : null;
+
             badge.dataset.field = field;
             badge.style.setProperty('--badge-color', color);
             badge.style.setProperty('--badge-bg', `${color}1a`);
             badge.style.setProperty('--badge-border', `${color}40`);
+
+            if (iconSrc && iconEl) {
+                iconEl.src = iconSrc;
+                iconEl.alt = text;
+                iconEl.classList.remove('hidden');
+                badge.dataset.iconOnly = 'true';
+                badge.title = text;
+                labelEl?.remove();
+            } else {
+                iconEl?.remove();
+                if (labelEl) labelEl.textContent = text;
+            }
+
             container.appendChild(badge);
         }
     }
@@ -1403,7 +1465,20 @@ function renderPickerUI(pickerData, listElement, mediaMetadata, preferredSourceK
         element.classList.toggle('hidden', value == null || value === '');
     };
 
-    updateMetadataField('#picker-rating', Number.isFinite(mediaMetadata?.rating) ? mediaMetadata.rating.toFixed(1) : '');
+    const ratingEl = picker.querySelector('#picker-rating');
+    const ratingValueEl = picker.querySelector('#picker-rating-value');
+    const ratingLogoEl = ratingEl?.querySelector('[data-rating-logo]');
+    const ratingText = Number.isFinite(mediaMetadata?.rating) ? mediaMetadata.rating.toFixed(1) : '';
+    const isTmdbRating = Boolean(ratingText)
+        && detectRatingSource(mediaMetadata, activePickerContext?.libraryData?.baseUrl) === 'tmdb';
+
+    if (ratingEl && ratingValueEl) {
+        ratingValueEl.textContent = ratingText;
+        ratingLogoEl?.classList.toggle('hidden', !isTmdbRating);
+        ratingEl.classList.toggle('hidden', !ratingText);
+        ratingEl.classList.toggle('inline-flex', Boolean(ratingText));
+    }
+
     updateMetadataField('#picker-year', mediaMetadata?.year);
     updateMetadataField('#picker-runtime', mediaMetadata?.runtime);
     updateMetadataField('#picker-cast', mediaMetadata?.cast?.length ? `Cast: ${mediaMetadata.cast.slice(0, 10).join(', ')}` : '');

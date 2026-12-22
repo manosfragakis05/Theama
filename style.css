@@ -1119,24 +1119,70 @@ option {
             transparent var(--picker-gradient-end));
 }
 
-#picker-description {
+#picker-description,
+#detail-overview {
+    font-size: larger;
+    font-weight: 500;
     text-shadow: 0 1px 3px #000, 0 2px 10px #000c;
 }
 
-#file-picker #picker-title>div {
+#picker-rating,
+#detail-rating,
+.home-hero-rating {
+    text-shadow: 0 1px 3px rgb(0 0 0 / 0.85), 0 2px 8px rgb(0 0 0 / 0.45);
+}
+
+#picker-rating [data-rating-logo],
+#detail-rating [data-rating-logo],
+.home-hero-rating-wrap [data-rating-logo] {
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.8));
+}
+
+.home-hero-rating-wrap {
+    display: none;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.home-hero-rating-wrap:has(.home-hero-rating:not(:empty):not(.hidden)) {
+    display: inline-flex;
+}
+
+.picker-source-badge[data-icon-only="true"] {
+    padding: 0;
+    border-color: transparent !important;
+    background-color: transparent !important;
+}
+
+.picker-source-badge[data-icon-only="true"] .picker-source-badge-icon {
+    height: 1.875rem; /* 30px: matches 20px line + 8px padding + 2px border */
+}
+
+#detail-tagline {
+    font-size: larger;
+    font-weight: 600;
+    color: rgb(37, 99, 235);
+    text-shadow: 0 2px 15px #000c;
+}
+
+#file-picker #picker-title>div,
+#full-detail-view #detail-title>div {
     flex-wrap: wrap;
     row-gap: 1.5rem;
 }
 
 #file-picker #picker-title,
-#file-picker #picker-series-title {
+#file-picker #picker-series-title,
+#full-detail-view #detail-title,
+#full-detail-view #media-title {
     font-size: clamp(2.25rem, 4vw, 3.75rem);
     font-weight: 900;
     letter-spacing: -.025em;
     line-height: 1.1;
 }
 
-#file-picker #picker-series-title {
+#file-picker #picker-series-title,
+#full-detail-view #media-title {
     flex: 0 0 100%;
     overflow: visible;
     white-space: normal;
@@ -1144,7 +1190,8 @@ option {
     text-shadow: 0 2px 8px #0005;
 }
 
-#file-picker #picker-title>div>div {
+#file-picker #picker-title>div>div,
+#full-detail-view #detail-title>div>div {
     flex-wrap: wrap;
     justify-content: center;
 }

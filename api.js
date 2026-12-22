@@ -136,7 +136,12 @@ async function checkFullData(mediaObject, current = detailGeneration) {
             mediaObject.cast ||= tmdbCast;
             mediaObject.runtime ||= tmdbRuntime;
             mediaObject.tagline ||= tmdbTagline;
-            mediaObject.rating ||= tmdbRating;
+            if (!mediaObject.rating && tmdbRating) {
+                mediaObject.rating = tmdbRating;
+                mediaObject.ratingSource = 'tmdb';
+            } else if (mediaObject.rating && !mediaObject.ratingSource) {
+                mediaObject.ratingSource = 'tmdb';
+            }
 
             if (tmdbBackdrop) mediaObject.backdrop = tmdbBackdrop;
             if (mobilePosterPath) mediaObject.mobileBackdrop = mobilePosterPath;
@@ -241,20 +246,27 @@ async function checkFullData(mediaObject, current = detailGeneration) {
 
             const prevSnapshot = JSON.stringify([
                 mediaObject.overview, mediaObject.year, mediaObject.runtime,
-                mediaObject.rating, mediaObject.backdrop, mediaObject.cast, mediaObject.genre
+                mediaObject.rating, mediaObject.ratingSource, mediaObject.backdrop,
+                mediaObject.cast, mediaObject.genre
             ]);
 
             mediaObject.overview ||= meta.description || '';
             mediaObject.year ||= meta.year || '';
             mediaObject.runtime ||= meta.runtime || '';
-            mediaObject.rating ||= meta.imdbRating || '';
+            if (!mediaObject.rating && meta.imdbRating) {
+                mediaObject.rating = meta.imdbRating;
+                mediaObject.ratingSource = 'imdb';
+            } else if (mediaObject.rating && !mediaObject.ratingSource) {
+                mediaObject.ratingSource = 'addon';
+            }
             mediaObject.backdrop = meta.background || mediaObject.backdrop || '';
             mediaObject.cast ||= formattedCast || '';
             mediaObject.genre ||= Array.isArray(meta.genres) ? meta.genres[0] : meta.genres || '';
 
             const heroChanged = prevSnapshot !== JSON.stringify([
                 mediaObject.overview, mediaObject.year, mediaObject.runtime,
-                mediaObject.rating, mediaObject.backdrop, mediaObject.cast, mediaObject.genre
+                mediaObject.rating, mediaObject.ratingSource, mediaObject.backdrop,
+                mediaObject.cast, mediaObject.genre
             ]);
 
             if (mediaObject.type === 'series' && meta.videos?.length > 0) {
@@ -638,6 +650,8 @@ function renderMasterDetailView(mediaObject) {
         genre: document.getElementById('detail-genre'),
         runtime: document.getElementById('detail-runtime'),
         rating: document.getElementById('detail-rating'),
+        ratingValue: document.getElementById('detail-rating-value'),
+        ratingLogo: document.querySelector('#detail-rating [data-rating-logo]'),
         year: document.getElementById('detail-year'),
         tagline: document.getElementById('detail-tagline'),
         overview: document.getElementById('detail-overview'),
@@ -657,12 +671,25 @@ function renderMasterDetailView(mediaObject) {
     // Fill Data Using the Helper
     updateField(ui.title, mediaObject.title);
     updateField(ui.runtime, mediaObject.runtime);
-    updateField(ui.rating, mediaObject.rating);
     updateField(ui.year, mediaObject.year);
     updateField(ui.genre, mediaObject.genre);
     updateField(ui.tagline, mediaObject.tagline);
     updateField(ui.overview, mediaObject.overview);
     updateField(ui.cast, mediaObject.cast, 'Cast: ');
+
+    // Source based rating render
+    const ratingText = mediaObject.rating == null ? '' : String(mediaObject.rating).trim();
+    const isTmdbRating = Boolean(ratingText) && (
+        mediaObject.ratingSource === 'tmdb'
+        || (!mediaObject.ratingSource && (mediaObject.addonName === 'customTMDB' || !mediaObject.baseUrl))
+    );
+
+    if (ui.rating && ui.ratingValue) {
+        ui.ratingValue.textContent = ratingText;
+        ui.ratingLogo?.classList.toggle('hidden', !isTmdbRating);
+        ui.rating.classList.toggle('hidden', !ratingText);
+        ui.rating.classList.toggle('inline-flex', Boolean(ratingText));
+    }
 
     // Handle Images normally
     if (ui.poster && mediaObject.poster) {
@@ -784,6 +811,7 @@ export function renderSeason(mediaObject) {
                 mediaObject.cast = '';
                 mediaObject.runtime = '';
                 mediaObject.rating = '';
+                mediaObject.ratingSource = '';
                 mediaObject.year = '';
                 mediaObject.genre = '';
                 mediaObject.backdrop = '';
