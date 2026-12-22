@@ -67,35 +67,35 @@ async function getFavouritesList() {
 }
 
 export async function getListMedia(list) {
-    if (appState.currentUser) {
-        if (!list || !list.id) return []; // Safety check
+    if (!list || !list.id) return [];
 
-        const { data, error } = await supabase
-            .from('list_items')
-            .select(`
-                list_id,
-                created_at,
-                global_media ( media_id, tmdb_id, media_type, title, poster_path, base_url )
-            `)
-            .eq('list_id', list.id)
-            .order('created_at', { ascending: false });
-
-        if (error) {
-            console.error(`Error fetching ${list.name}:`, error.message);
-            return [];
-        }
-
-        return (data || []).map(item => ({
-            list_id: item.list_id,
-            created_at: item.created_at,
-            ...item.global_media
-        }));
-    } else {
-        // Guest routing
-        const normalizedList = list.name.toLowerCase();
+    // Only use localStorage for local guest lists, not remote public lists
+    if (!appState.currentUser && String(list.id).startsWith('local-')) {
+        const normalizedList = (list.name || '').toLowerCase();
         const localData = localStorage.getItem(`guest_watchlist_${normalizedList}`);
         return localData ? JSON.parse(localData) : [];
     }
+
+    const { data, error } = await supabase
+        .from('list_items')
+        .select(`
+            list_id,
+            created_at,
+            global_media ( media_id, tmdb_id, media_type, title, poster_path, base_url )
+        `)
+        .eq('list_id', list.id)
+        .order('created_at', { ascending: false });
+
+    if (error) {
+        console.error(`Error fetching ${list.name}:`, error.message);
+        return [];
+    }
+
+    return (data || []).map(item => ({
+        list_id: item.list_id,
+        created_at: item.created_at,
+        ...item.global_media
+    }));
 }
 
 // Save media to a list

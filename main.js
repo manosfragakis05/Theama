@@ -19,11 +19,11 @@ import {
     sendPasswordResetEmail
 } from './user-data/db.js';
 
-import { goHome, switchTab, invalidateTab, handleSearch, toggleSidebar } from './utils/ui.js';
+import { goHome, switchTab, handleSearch, toggleSidebar } from './utils/ui.js';
 
 import { initializeLibraryTabs } from './pages/library.js';
 import { loadAppLibrary } from './pages/app-library.js';
-import { loadHomeCatalogs } from './pages/home.js';
+import { loadHome } from './pages/home.js';
 
 import { closePicker } from './metadata/picker.js';
 import { startPlayer, stopPlayback } from './streaming/player.js';
@@ -247,11 +247,14 @@ const updateSW = registerSW({
 let routeVersion = 0;
 export async function handleProfileRouting() {
     const version = ++routeVersion;
-    // Clear private lists immediately, before resolving another profile.
     setAniListProfileVisibility(false);
     const url = new URL(window.location.href);
     let friendId = url.searchParams.get('user');
     const openedProfileLink = Boolean(friendId);
+
+    if (openedProfileLink) {
+        switchTab('profile-page');
+    }
 
     if (friendId && friendId === appState.currentUser?.id) {
         url.searchParams.delete('user');
@@ -264,10 +267,8 @@ export async function handleProfileRouting() {
             const profile = await fetchPublicProfile(friendId);
             if (version !== routeVersion) return;
             renderPublicProfile(friendId, profile);
-            switchTab('profile-page');
         } else {
             await renderPersonalProfile(() => version === routeVersion);
-            if (openedProfileLink && version === routeVersion) switchTab('profile-page');
         }
     } catch (error) {
         if (version !== routeVersion) return;
@@ -293,8 +294,10 @@ async function refreshFriendsLists() {
 document.addEventListener('DOMContentLoaded', () => {
     // Initialize our new static listeners immediately
     setupStaticEventListeners();
+
     const initialUrl = new URL(window.location.href);
     const returningFromAniList = initialUrl.searchParams.get('integration') === 'anilist';
+    const openingProfileLink = initialUrl.searchParams.has('user');
     if (returningFromAniList) {
         initialUrl.searchParams.delete('integration');
         window.history.replaceState({}, '', initialUrl);
@@ -358,9 +361,13 @@ document.addEventListener('DOMContentLoaded', () => {
             await initAddonManager();
             initCatalogSettings();
 
-            switchTab(returningFromAniList ? 'settings-page' : 'home-page');
+            //switchTab(returningFromAniList ? 'settings-page' : 'home-page');
+
             if (returningFromAniList) {
+                switchTab('settings-page');
                 document.getElementById('anilist-settings')?.scrollIntoView({ block: 'center' });
+            } else if (!openingProfileLink) {
+                switchTab('home-page');
             }
 
             appBooted = true;
@@ -368,7 +375,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (error) {
             console.error("Boot error:", error);
             clearTimeout(failsafeTimer);
-            switchTab('home-page');
+            switchTab(openingProfileLink ? 'profile-page' : 'home-page');
         } finally {
             //dropShield();
         }

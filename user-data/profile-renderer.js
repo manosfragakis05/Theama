@@ -166,21 +166,28 @@ export function showPersonalProfile(username) {
 }
 
 export function renderPublicProfile(userId, profile) {
+    const isLoggedIn = Boolean(appState.currentUser);
+
     setProfileLayoutMode(false, Boolean(profile));
     setAniListProfileVisibility(false, profile?.anilist, {
         show: Boolean(profile),
         message: profile?.anilistSetupRequired ? 'Public AniList sharing is not available yet.'
             : profile?.anilistError ? 'Could not load this profile\'s AniList connection. Reload the profile to try again.' : ''
     });
+
     const usernameDisplay = document.getElementById('profile-username-display');
     usernameDisplay.textContent = profile?.username || 'User not found';
     showPublicAvatar(profile || { username: '?' });
     document.getElementById('profile-eyebrow').textContent = 'PUBLIC PROFILE';
-    document.getElementById('profile-description').textContent = profile
-        ? 'Browsing public watchlists.' : 'This profile is unavailable.';
+    document.getElementById('profile-description').textContent = !profile
+        ? 'This profile is unavailable.'
+        : isLoggedIn ? 'Browsing public watchlists.' : 'Viewing public profile.';
     document.getElementById('profile-watchlists-heading').textContent = 'Public watchlists';
-    document.getElementById('profile-watchlists-description').textContent = profile?.lists?.length
-        ? 'Collections shared with everyone.' : profile ? 'No public watchlists to show yet.' : '';
+    document.getElementById('profile-watchlists-description').textContent = !profile
+        ? ''
+        : !isLoggedIn
+            ? 'Sign in to browse shared collections.'
+            : profile.lists?.length ? 'Collections shared with everyone.' : 'No public watchlists to show yet.';
 
     document.getElementById('back-to-profile-btn').classList.remove('hidden');
     for (const element of [
@@ -197,6 +204,20 @@ export function renderPublicProfile(userId, profile) {
     followBtn.dataset.friendId = userId;
     followBtn.style.display = profile ? 'flex' : 'none';
     if (profile) setFollowButton(profile.isFollowing);
+
+    // Logged-out visitors: show an inline message instead of rendering watchlists
+    if (profile && !isLoggedIn) {
+        const container = document.getElementById('profile-watchlists-container');
+        if (container) {
+            container.classList.remove('hidden');
+            container.innerHTML = `
+                <div class="rounded-xl border border-slate-700/60 bg-slate-900/40 p-6 text-center">
+                    <p class="text-slate-300 font-medium">Log in to view this user's watchlists.</p>
+                </div>
+            `;
+        }
+        return;
+    }
 
     renderAllWatchlists(profile?.lists || []);
     for (const list of profile?.lists || []) {
