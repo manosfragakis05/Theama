@@ -1,27 +1,32 @@
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASEURL, SUPABASEKEY, showToast, appState } from '../services/config.js';
 
+function getTrustDevice() {
+    const raw = localStorage.getItem('user_settings') || sessionStorage.getItem('user_settings');
+    if (!raw) return true;
+    try {
+        const settings = JSON.parse(raw);
+        return settings?.user_preferences?.trustThisDevice ?? true;
+    } catch {
+        return true;
+    }
+}
+
 const privacyAwareStorage = {
     getItem: (key) => {
-        // Look in both places to find the token when the app boots
-        return sessionStorage.getItem(key) || localStorage.getItem(key);
+        const preferred = getTrustDevice() ? localStorage : sessionStorage;
+        const fallback = getTrustDevice() ? sessionStorage : localStorage;
+        return preferred.getItem(key) ?? fallback.getItem(key);
     },
     setItem: (key, value) => {
-        // Get local settings
-        const settingsStr = localStorage.getItem('user_settings') || sessionStorage.getItem('user_settings');
-        const settings = settingsStr ? JSON.parse(settingsStr) : null;
+        const trustDevice = getTrustDevice();
+        const active = trustDevice ? localStorage : sessionStorage;
+        const inactive = trustDevice ? sessionStorage : localStorage;
 
-        // Default to true if not found
-        const trustDevice = settings?.user_preferences?.trustThisDevice ?? true;
-
-        if (trustDevice) {
-            localStorage.setItem(key, value);
-        } else {
-            sessionStorage.setItem(key, value);
-        }
+        active.setItem(key, value);
+        inactive.removeItem(key); // Prevent stale token from shadowing the fresh one
     },
     removeItem: (key) => {
-        // Scorched earth on logout
         localStorage.removeItem(key);
         sessionStorage.removeItem(key);
     }
@@ -297,7 +302,7 @@ export async function sendPasswordResetEmail() {
 
 // Log out
 export async function logOutUser() {
-    const { error } = await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
 
     if (error) {
         console.error("Logout Error:", error.message);
@@ -311,3 +316,12 @@ export async function logOutUser() {
         console.log("Successfully logged out.");
     }
 }
+
+// Stop token refresh when the app is closed
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+        supabase.auth.startAutoRefresh();
+    } else {
+        supabase.auth.stopAutoRefresh();
+    }
+});

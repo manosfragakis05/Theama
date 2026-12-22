@@ -360,9 +360,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             await initAddonManager();
             initCatalogSettings();
-
-            //switchTab(returningFromAniList ? 'settings-page' : 'home-page');
-
+            
             if (returningFromAniList) {
                 switchTab('settings-page');
                 document.getElementById('anilist-settings')?.scrollIntoView({ block: 'center' });

@@ -89,7 +89,7 @@ export async function updateUserPreference(key, value) {
 export async function initializeSettings() {
     console.log("INITIALIZING");
 
-    const storedSettings = sessionStorage.getItem('user_settings') || localStorage.getItem('user_settings');
+    const storedSettings = localStorage.getItem('user_settings') || sessionStorage.getItem('user_settings');
     const localSettings = storedSettings ? JSON.parse(storedSettings) : null;
     const localPrefs = {
         ...DEFAULT_PREFERENCES,
