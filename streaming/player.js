@@ -6,7 +6,7 @@ import { upsertWatchProgress } from '../user-data/watch-history.js';
 import { emitStremioPlayerEvent } from '../user-addons/stremio-events.js';
 
 import { stopQueuePlayback } from './playlist.js';
-import { openExternalPlayer } from './external-players.js';
+import { openExternalPlayer, getSupportedExternalPlayers } from './external-players.js';
 
 import {
     applySubtitleSizeToOverlay,
@@ -29,6 +29,11 @@ let watchProgressInterval = null;
 let saveActiveProgress = null;
 let activeObjectUrl = null;
 let progressSave = Promise.resolve();
+
+const EXTERNAL_PLAYER_ICON = `
+<svg style="width:22px;height:22px;margin-top:2px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+</svg>`;
 
 // OPFS files can have an empty file.type, so read the container from the bytes
 async function getLocalContainer(file) {
@@ -140,12 +145,6 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
         return;
     }
 
-    const openCurrentInExternalPlayer = () => {
-        if (!art || generation !== playbackGeneration) return;
-        art.pause();
-        openExternalPlayer(url, name, localFileObject);
-    };
-
     const wrapper = document.getElementById('player-wrapper');
     if (wrapper) wrapper.classList.remove('hidden');
     document.getElementById('full-detail-view')?.classList.add('hidden', 'translate-y-full');
@@ -198,6 +197,18 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
     const videoType = isMkv ? 'wasm_mkv' : 'auto';
     if (!isCurrentPlayback()) return;
 
+    // External Players
+    const isLocalBlob = Boolean(url?.startsWith('blob:'));
+    const externalPlayers = isLocalBlob ? [] : getSupportedExternalPlayers();
+    const canOpenExternal = isLocalBlob || externalPlayers.length > 0;
+
+    const openCurrentInExternalPlayer = (selectedPlayer) => {
+        if (!art || generation !== playbackGeneration) return;
+        art.pause();
+        const player = typeof selectedPlayer === 'string' ? selectedPlayer : undefined;
+        openExternalPlayer(url, name, localFileObject, player);
+    };
+
     // This app handles playback errors itself. Artplayer's retry would start
     // another MKV load after the current player has been torn down.
     Artplayer.RECONNECT_TIME_MAX = 0;
@@ -244,14 +255,7 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
                         if (isCurrentPlayback()) playback.onNext();
                     },
                 },
-            ] : []),
-            {
-                name: 'external-player',
-                position: 'right',
-                html: '<svg style="width:22px;height:22px;margin-top:2px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>',
-                tooltip: 'Open in External Player',
-                click: openCurrentInExternalPlayer,
-            }
+            ] : [])
         ],
 
         customType: {
@@ -377,8 +381,6 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
 
     const closePlayerButton = document.getElementById('close-player-btn');
 
-    const externalPlayerButton = document.getElementById('external-player-btn');
-    externalPlayerButton?.addEventListener('click', openCurrentInExternalPlayer);
 
     // ======================
     // PLAYER AND ADDON EVENTS
@@ -403,7 +405,6 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
     const syncPlayerButtons = () => {
         if (art !== playerArt || generation !== playbackGeneration) return;
         closePlayerButton?.classList.toggle('hidden', !playerArt.controls.show);
-        externalPlayerButton?.classList.toggle('hidden', !playerArt.controls.show);
     };
     playerArt.on('control', syncPlayerButtons);
     syncPlayerButtons();
@@ -445,8 +446,6 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
         clearInterval(progressInterval);
         video.removeEventListener('seeked', onVideoSeeked);
         document.removeEventListener('visibilitychange', onVisibilityChange);
-        externalPlayerButton?.removeEventListener('click', openCurrentInExternalPlayer);
-        externalPlayerButton?.classList.add('hidden');
         if (saveActiveProgress === saveProgress) saveActiveProgress = null;
     });
 
@@ -473,7 +472,37 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
 
         // Target the actual gear button on the bottom control bar
         const gearBtn = playerArt.template.$bottom.querySelector('.art-control-setting');
-        if (gearBtn) gearBtn.style.display = 'none';
+        if (gearBtn) gearBtn.style.display = canOpenExternal ? '' : 'none';
+
+        if (canOpenExternal) {
+            if (externalPlayers.length > 1) {
+                playerArt.setting.add({
+                    name: 'external-player',
+                    html: 'Open Externally',
+                    icon: EXTERNAL_PLAYER_ICON,
+                    tooltip: '',
+                    selector: externalPlayers.map((player) => ({
+                        html: player.label,
+                        playerValue: player.value,
+                    })),
+                    onSelect(item) {
+                        playerArt.setting.show = false;
+                        openCurrentInExternalPlayer(item.playerValue);
+                        return ''; // Keep tooltip empty since this is a one-off action
+                    },
+                });
+            } else {
+                playerArt.setting.add({
+                    name: 'external-player',
+                    html: isLocalBlob ? 'Share Local Video' : `Open in ${externalPlayers[0].label}`,
+                    icon: EXTERNAL_PLAYER_ICON,
+                    onClick() {
+                        playerArt.setting.show = false;
+                        openCurrentInExternalPlayer(externalPlayers[0]?.value);
+                    },
+                });
+            }
+        }
     });
 
     // 2. THE SCOUT
@@ -512,7 +541,7 @@ export async function startPlayer(url, name, localFileObject = null, media = nul
         const hasSubMenu = (embeddedSubTracks && embeddedSubTracks.length > 0) || externalSubTracks.length > 0;
 
         if (!hasAudioMenu && !hasSubMenu) {
-            if (gearBtn) gearBtn.style.display = 'none';
+            if (gearBtn && !canOpenExternal) gearBtn.style.display = 'none';
             return;
         }
 

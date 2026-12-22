@@ -1317,10 +1317,11 @@ function closeEpisodeMenus() {
         .forEach(menu => menu.hidePopover());
 }
 
-function renderPickerSourceBadges(sourceData) {
+function renderPickerSourceBadges(sourceData, episodeSize = null) {
     const container = document.getElementById('picker-source-details');
     const template = document.getElementById('picker-source-badge-template');
     container.replaceChildren();
+    console.log(episodeSize);
     if (!sourceData) return;
 
     const fields = [
@@ -1328,13 +1329,26 @@ function renderPickerSourceBadges(sourceData) {
         ['quality', '#67e8f9'],
         ['audio', '#6ee7b7'],
         ['codec', '#a5b4fc'],
+        ['size', '#fcd34d'], // distinct from languages
         ['languages', '#f9a8d4']
     ];
 
     for (const [field, color] of fields) {
-        const value = field === 'languages'
-            ? (sourceData.languages?.length ? sourceData.languages : sourceData.languageTags)
-            : sourceData[field];
+        let value;
+        if (field === 'languages') {
+            value = sourceData.languages?.length ? sourceData.languages : sourceData.languageTags;
+        } else if (field === 'size') {
+            const rawSize = episodeSize?.size?.trim();
+            if (rawSize) {
+                value = episodeSize.mediaType === 'tv' ? `~${rawSize} / episode` : `${rawSize}`;
+            } else {
+                value = null;
+            }
+
+        } else {
+            value = sourceData[field];
+        }
+
         const values = Array.isArray(value) ? value : [value];
 
         for (const text of values) {
@@ -1760,7 +1774,7 @@ function renderPickerView(
         updatePlayButtonLabel(formatPlayButtonLabel(targetEpisode, isFirstSeasonAndEpisode));
 
         const selectedSource = sourceSelector?.options.find(s => s.value === sourceSelector.value);
-        renderPickerSourceBadges(selectedSource?.sourceData);
+        renderPickerSourceBadges(selectedSource?.sourceData, targetEpisode);
 
         sourceContainer.replaceChildren();
         sourceContainer.classList.toggle('hidden', !sourceSelector);
