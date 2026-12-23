@@ -80,7 +80,8 @@ let carouselListeners = null;
 
 function replaceHeroContent(root, content) {
     const calendarButton = root.querySelector('#home-calendar-btn');
-    root.replaceChildren(content, ...(calendarButton ? [calendarButton] : []));
+    const customizeHomeBtn = root.querySelector('#customize-home-btn');
+    root.replaceChildren(content, ...([calendarButton, customizeHomeBtn]));
 }
 
 export function renderHomeMessage(root, message, onRetry = null) {

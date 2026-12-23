@@ -113,8 +113,10 @@ export function getConfiguredHomeCatalogIds() {
 }
 
 // Page Navigation Helpers
-export async function openCatalogSettingsPage() {
-    document.querySelectorAll('.page-view').forEach((el) => el.classList.add('hidden'));
+let activePage;
+async function openCatalogSettingsPage() {
+    activePage = document.querySelector(".page-view:not(.hidden)");
+    activePage.classList.add('hidden');
     const page = document.getElementById('catalog-settings-page');
     if (!page) return;
 
@@ -129,7 +131,7 @@ export async function openCatalogSettingsPage() {
 
 export function closeCatalogSettingsPage() {
     document.getElementById('catalog-settings-page')?.classList.add('hidden');
-    document.getElementById('settings-page')?.classList.remove('hidden');
+    activePage?.classList.remove('hidden');
     document.getElementById('app-main')?.scrollTo({ top: 0 });
     document.getElementById('customize-addon-btn')?.focus();
 }
@@ -405,7 +407,10 @@ export function initCatalogSettings() {
     if (initialized) return;
     initialized = true;
 
+    // Also attach to the home page button
+    document.getElementById('customize-home-btn')?.addEventListener('click', openCatalogSettingsPage);
     document.getElementById('customize-addon-btn')?.addEventListener('click', openCatalogSettingsPage);
+
     document.getElementById('close-catalog-settings-btn')?.addEventListener('click', closeCatalogSettingsPage);
 
     document.getElementById('catalog-settings-addon-select')?.addEventListener('change', () => {

@@ -190,9 +190,15 @@
                         <!-- Profile -->
                         <button data-target="profile-page"
                             class="nav-link w-full flex items-center gap-4 px-6 py-3 font-bold transition-all text-slate-400 hover:bg-slate-800 hover:text-white [&.active]:bg-blue-600 [&.active]:text-white">
-                            <svg class="w-6 h-6 shrink-0" fill="none" stroke="currentColor">
-                                <use href="#icon-profile"></use>
-                            </svg>
+                            <span data-profile-nav-icon
+                                class="relative w-6 h-6 shrink-0 inline-flex items-center justify-center">
+                                <svg class="profile-nav-svg w-6 h-6" fill="none" stroke="currentColor"
+                                    aria-hidden="true">
+                                    <use href="#icon-profile"></use>
+                                </svg>
+                                <img class="profile-nav-img hidden w-6 h-6 rounded-full object-cover ring-1 ring-white/20"
+                                    alt="" draggable="false">
+                            </span>
                             <span class="sidebar-text whitespace-nowrap">Profile</span>
                         </button>
 
@@ -308,13 +314,22 @@
                     <section id="home-hero"
                         class="relative isolate min-h-[clamp(34rem,150vw,56rem)] overflow-hidden bg-slate-800 select-none [-webkit-touch-callout:none] md:min-h-[clamp(32rem,68svh,43rem)] [&_*]:select-none"
                         aria-label="Trending this week" aria-roledescription="carousel" aria-busy="true">
+
                         <button id="home-calendar-btn" type="button" data-target="calendar-page"
-                            aria-label="Open release calendar" title="Release calendar"
-                            class="nav-link absolute right-4 top-[max(1rem,env(safe-area-inset-top))] z-30 grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-slate-900/50 text-white shadow-lg backdrop-blur-sm transition-colors hover:bg-white/20 md:hidden">
+                            aria-label="Open release calendar" title="Release calendar" style="right: 4.25rem;"
+                            class="nav-link absolute top-[max(1rem,env(safe-area-inset-top))] z-30 grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-slate-900/50 text-white shadow-lg backdrop-blur-sm transition-colors hover:bg-white/20 md:hidden">
                             <svg class="h-6 w-6" fill="none" stroke="currentColor" aria-hidden="true">
                                 <use href="#icon-calendar"></use>
                             </svg>
                         </button>
+
+                        <button id="customize-home-btn" type="button" aria-label="Customize Home" title="Customize Home"
+                            class="absolute right-4 top-[max(1rem,env(safe-area-inset-top))] z-30 grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-slate-900/50 text-white shadow-lg backdrop-blur-sm transition-colors hover:bg-white/20">
+                            <svg class="h-6 w-6" fill="none" stroke="currentColor" aria-hidden="true">
+                                <use href="#icon-settings"></use>
+                            </svg>
+                        </button>
+
                         <div class="flex [min-height:inherit] flex-col items-start justify-center gap-3 bg-gradient-to-bl from-slate-700 to-slate-900 p-8 text-slate-300"
                             role="status">
                             <span class="text-[11px] font-extrabold uppercase tracking-[.2em] text-blue-200">Trending
@@ -573,9 +588,10 @@
                         <button id="profile-anilist-tab" type="button" role="tab" class="profile-source-tab"
                             data-profile-source="anilist" aria-selected="false" aria-controls="profile-anilist-panel"
                             tabindex="-1">
-                            <span class="profile-anilist-mark" aria-hidden="true">A</span>
+                            <img src="public/250px-AniList_logo.svg.png" alt="" class="w-6 h-6" aria-hidden="true" />
                             AniList
                         </button>
+
                     </div>
 
                     <section id="profile-watchlists-panel" class="profile-panel" role="tabpanel"
@@ -1291,7 +1307,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
                         </svg>
-                        Back to Settings
+                        Back
                     </button>
 
                     <h1 id="licenses-credits-title" tabindex="-1"
@@ -1372,7 +1388,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
                         </svg>
-                        Back to Settings
+                        Back
                     </button>
 
                     <header class="page-header mb-6">
@@ -1488,9 +1504,14 @@
 
                 <button data-target="profile-page"
                     class="nav-link flex-1 flex flex-col items-center justify-center gap-1 h-full text-slate-400 hover:text-slate-300 [&.active]:text-blue-400 font-bold text-xs transition-colors">
-                    <svg class="w-6 h-6 shrink-0" fill="none" stroke="currentColor">
-                        <use href="#icon-profile"></use>
-                    </svg>
+                    <span data-profile-nav-icon
+                        class="relative w-6 h-6 shrink-0 inline-flex items-center justify-center">
+                        <svg class="profile-nav-svg w-6 h-6" fill="none" stroke="currentColor" aria-hidden="true">
+                            <use href="#icon-profile"></use>
+                        </svg>
+                        <img class="profile-nav-img hidden w-6 h-6 rounded-full object-cover ring-1 ring-white/20"
+                            alt="" draggable="false">
+                    </span>
                     <span>Profile</span>
                 </button>
 
@@ -1838,22 +1859,8 @@
                         </span>
                     </div>
 
-                    <div id="media-desc">
-                        <p id="detail-tagline" class="text-blue-400 font-medium italic mb-4 text-lg"></p>
-                        <p id="detail-overview"
-                            class="text-slate-300 text-base md:text-lg leading-relaxed max-w-4xl mb-8">
-                            Loading Description
-                        </p>
-                    </div>
-
-                    <div id="media-cast">
-                        <p id="detail-cast" class="text-slate-300 text-base font-medium italic mb-4">
-                            Cast
-                        </p>
-                    </div>
-
                     <div id="media-action"
-                        class="flex flex-wrap items-center justify-center md:justify-start gap-4 mt-8 w-full max-w-4xl">
+                        class="flex flex-wrap items-center justify-center md:justify-start gap-4 mt-8 mb-6 w-full max-w-4xl">
                         <button id="add-library-btn" type="button"
                             class="inline-flex min-h-12 flex-none cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-3 text-[16px] font-bold leading-5 tracking-normal antialiased shadow-lg shadow-black/10 active:scale-[0.98] sm:px-5">
                             <span id="add-library-label">Play</span>
@@ -1876,6 +1883,20 @@
                                 <!-- Watchlist buttons injected here -->
                             </div>
                         </div>
+                    </div>
+
+                    <div id="media-desc">
+                        <p id="detail-tagline" class="text-blue-400 font-medium italic mb-4 text-lg"></p>
+                        <p id="detail-overview"
+                            class="text-slate-300 text-base md:text-lg leading-relaxed max-w-4xl mb-8">
+                            Loading Description
+                        </p>
+                    </div>
+
+                    <div id="media-cast">
+                        <p id="detail-cast" class="text-slate-300 text-base font-medium italic mb-4">
+                            Cast
+                        </p>
                     </div>
 
                 </div>

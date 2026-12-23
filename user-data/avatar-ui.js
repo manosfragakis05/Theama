@@ -42,17 +42,53 @@ export async function showPersonalAvatar(user, username) {
     if (!user) {
         ownProfile = null;
         renderHeader({ username }, false);
+        renderNavAvatars(null);
         return;
     }
     ownProfile = { id: user.id, username, avatar_path: ownProfile?.id === user.id ? ownProfile.avatar_path : null };
     renderHeader(ownProfile, true);
+    renderNavAvatars(ownProfile);
     try {
         const path = await store.read(user.id);
         if (version !== headerVersion || user.id !== appState.currentUser?.id) return;
         ownProfile.avatar_path = path;
         renderHeader(ownProfile, true);
+        renderNavAvatars(ownProfile);
     } catch (error) {
         console.warn('Profile picture load:', error.message);
+    }
+}
+
+function renderNavAvatars(profile) {
+    const url = avatarPublicUrl(supabase, profile?.avatar_path);
+
+    for (const container of document.querySelectorAll('[data-profile-nav-icon]')) {
+        const svg = container.querySelector('.profile-nav-svg');
+        const img = container.querySelector('.profile-nav-img');
+        if (!svg || !img) continue;
+
+        if (!url) {
+            img.removeAttribute('src');
+            img.classList.add('hidden');
+            svg.classList.remove('hidden');
+            continue;
+        }
+
+        img.hidden = false;
+        img.onerror = () => {
+            img.classList.add('hidden');
+            svg.classList.remove('hidden');
+        };
+        img.onload = () => {
+            svg.classList.add('hidden');
+            img.classList.remove('hidden');
+        };
+
+        if (img.src !== url) img.src = url;
+        else {
+            svg.classList.add('hidden');
+            img.classList.remove('hidden');
+        }
     }
 }
 
@@ -63,7 +99,10 @@ export function showPublicAvatar(profile) {
 
 function applyPicture(userId, path) {
     ++headerVersion;
-    if (ownProfile?.id === userId) ownProfile.avatar_path = path;
+    if (ownProfile?.id === userId) {
+        ownProfile.avatar_path = path;
+        renderNavAvatars(ownProfile);
+    }
     for (const element of document.querySelectorAll('[data-avatar-user-id]')) {
         if (element.dataset.avatarUserId === userId) renderUserAvatar(element, { ...ownProfile, id: userId, avatar_path: path });
     }
@@ -119,10 +158,12 @@ export function initializeAvatarPicker() {
     document.getElementById('profile-avatar-btn').addEventListener('click', open);
     document.getElementById('profile-picture-action').addEventListener('click', open);
     document.getElementById('profile-picture-close').addEventListener('click', () => dialog.close());
-    dialog.addEventListener('click', event => { if (event.target === dialog) {
-        const rect = dialog.getBoundingClientRect();
-        if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
-    } });
+    dialog.addEventListener('click', event => {
+        if (event.target === dialog) {
+            const rect = dialog.getBoundingClientRect();
+            if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+        }
+    });
     dialog.addEventListener('close', () => { ++version; image = null; pointer = null; input.value = ''; });
     choose.addEventListener('click', () => input.click());
     input.addEventListener('change', async () => {
@@ -204,6 +245,9 @@ export function initializeAvatarPicker() {
     remove.addEventListener('click', () => persist(true));
     window.addEventListener('auth-state-changed', () => {
         if (dialog.open && owner !== appState.currentUser?.id) dialog.close();
-        if (ownProfile?.id !== appState.currentUser?.id) { ownProfile = null; ++headerVersion; }
+        if (ownProfile?.id !== appState.currentUser?.id) { 
+            renderNavAvatars(null);
+            ownProfile = null; ++headerVersion;
+        }
     });
 }
